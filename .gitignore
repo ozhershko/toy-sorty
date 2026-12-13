@@ -65,3 +65,34 @@ datasets/processed/
 !data/processed/README.md
 !datasets/raw/README.md
 !datasets/processed/README.md
+
+# Vision data and generated artifacts (kept local; the repo is public)
+*.db3
+*.bag
+depth_camera_record/
+recordings/
+extracted_images/
+nonsense/
+auto_labels*/
+dataset_v*/
+results_baseline*/
+runs_toy_sorter/
+*.cache
+yolo11*.pt
+
+# Local copies of course documents and reports
+*.docx
+~$*
+
+# Pre-refactor root copies of the vision scripts (now in vision/)
+/baseline_eval.py
+/check_topics.py
+/eval_only.py
+/extract_frames.py
+/train_and_eval.py
+/README_RESULTS.md
+/README_RESULTS_HEBREW.md
+
+# OS / editor / Claude Code local files
+desktop.ini
+.claude/settings.local.json
