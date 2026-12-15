@@ -67,6 +67,9 @@ datasets/processed/
 !datasets/processed/README.md
 
 # Vision data and generated artifacts (kept local; the repo is public)
+data/
+experiments/
+docs/course/
 *.db3
 *.bag
 depth_camera_record/

@@ -18,25 +18,44 @@ Constants live in `vision/common.py`.
 Roadmap/status: `docs/ROADMAP.md`. Output/metric definitions: `vision/README_RESULTS.md`.
 
 ## Directory map
-Code and docs are tracked in git. Data and runs live at the project root and are git-ignored.
+Keep the root to these folders. Code and docs are tracked in git; `data/`, `experiments/` and
+`docs/course/` are local only (git-ignored; the repo is public).
+```
+final_project/
+├── vision/          tracked: perception code (this work) + README_RESULTS.md
+├── docs/            tracked: ARCHITECTURE.md, ROADMAP.md
+│   └── course/      local: milestone .docx files, course guidelines, README_RESULTS_HEBREW.md
+├── data/            local: everything that is input to training
+│   ├── depth_camera_record/<session>/*.db3   raw RealSense bags, one subfolder per session
+│   ├── extracted_images/                     ~594 cleaned 1280x720 frames, vid00–vid23 (V1 set)
+│   ├── nonsense/                             frames rejected during manual cleaning (keep)
+│   ├── datasets/dataset_vN/                  Roboflow exports
+│   └── auto_labels/auto_labels_vN/           pre-labels for Roboflow review
+├── experiments/     local: everything that is output of training/evaluation
+│   ├── runs/<run>/                           training runs (weights/, eval subfolders)
+│   ├── results_baseline*/                    zero-shot COCO baselines
+│   └── pretrained/                           downloaded starting weights (yolo11n.pt)
+└── navigation/ manipulation/ firmware/ integration/ tests/   tracked team scaffold (other modules)
+```
 | Path | Contents |
 |---|---|
-| `vision/common.py` | Shared helpers: paths, video split, polygon/box label parser, IoU, matching, protected-folder guard |
+| `vision/common.py` | Shared helpers: paths (`DATA_DIR`, `EXPERIMENTS_DIR`, `RUNS_DIR`, `RECORDINGS_DIR`), video split, polygon/box label parser, IoU, matching, protected-folder guard |
 | `vision/evaluation.py` | Test-set evaluation suite (Ultralytics val + threshold sweep + SORT/UNSORTED images) |
 | `vision/check_topics.py`, `vision/extract_frames.py` | `.db3` topic listing; frame extraction (every 2nd frame, Laplacian blur < 80 dropped) |
 | `vision/baseline_eval.py` | Zero-shot COCO `yolo11n.pt` benchmark |
 | `vision/train_and_eval.py`, `vision/eval_only.py` | Fine-tune + evaluate; evaluate existing weights |
 | `vision/auto_label.py` | Pre-label unlabeled frames with a trained model for Roboflow review |
-| `depth_camera_record/` | 24 ROS 2 `.db3` bags (6 FPS, 2026-11-24). There is no `recordings/` folder. |
-| `extracted_images/` | ~593 cleaned 1280x720 frames (+9 Windows-copy duplicates starting with an RTL mark) |
-| `dataset_v1/` | Roboflow export v1, 1 class `Lego tile`, 640x640 stretched, **polygon labels**, train ×3 augmented |
-| `auto_labels_v1/` | 544 pre-labeled frames from V1, grouped by split, plus `review_queue.csv` |
-| `results_baseline/` | **Protected.** Original baseline (class-agnostic numbers are invalid, see below) |
-| `results_baseline_fixed/` | Baseline re-run with the fixed loader |
-| `runs/detect/runs_toy_sorter/v1_49imgs/` | **Protected V1 run.** `weights/best.pt`, `custom_test_eval/` (invalid), `custom_test_eval_fixed/` (valid) |
-| Root `*.py`, root `README_RESULTS*.md` | Old pre-refactor copies; superseded by `vision/` and not tracked |
+| `data/depth_camera_record/` | `camera_records_lego/` (24 bags, 2026-11-24), `camera_records_cubes/` (17), `camera_records_lego_and_cubes/` (15), `camera_records_no_toy/` (2) (2026-12-15). 6 FPS. |
+| `data/datasets/dataset_v1/` | Roboflow export v1, 1 class `Lego tile`, 640x640 stretched, **polygon labels**, train ×3 augmented |
+| `data/auto_labels/auto_labels_v1/` | 544 pre-labeled frames from V1, grouped by split, plus `review_queue.csv` |
+| `experiments/results_baseline/` | **Protected.** Original baseline (class-agnostic numbers are invalid, see below) |
+| `experiments/results_baseline_fixed/` | Baseline re-run with the fixed loader |
+| `experiments/runs/v1_49imgs/` | **Protected V1 run.** `weights/best.pt`, `custom_test_eval/` (invalid), `custom_test_eval_fixed/` (valid) |
 
-`vidNN` = index of the `.db3` in sorted filename order (`vid00` = `20261124_162054.db3` … `vid23` = `20261124_173408.db3`).
+`vidNN` = index of the `.db3` among **all** bags under `data/depth_camera_record/` sorted by file name, ignoring
+subfolders (`common.list_recordings`): vid00–23 = lego (`vid00` = `20261124_162054.db3`), vid24–40 = cubes,
+vid41–55 = lego + cubes, vid56–57 = no toy. `extract_frames.py --list` prints the mapping. Every new video
+must be added to `VIDEO_SPLITS` before its frames are labeled.
 
 ## Commands
 Run from the project root with **Windows-native Python 3.12** (RealSense USB access does not work
@@ -44,21 +63,24 @@ through WSL). From WSL, call `/mnt/c/Users/murmo/AppData/Local/Programs/Python/P
 ```powershell
 $PY = "C:\Users\murmo\AppData\Local\Programs\Python\Python312\python.exe"
 & $PY vision/check_topics.py
-& $PY vision/extract_frames.py
-& $PY vision/baseline_eval.py --out-dir results_baseline_<tag>
-& $PY vision/train_and_eval.py --dataset dataset_v2 --run-name v2_full_dataset   # --epochs 2 for a smoke test
-& $PY vision/eval_only.py --run-dir runs/detect/runs_toy_sorter/<run> --eval-name <new_subfolder>
-& $PY vision/auto_label.py --out auto_labels_<tag>
+& $PY vision/extract_frames.py --list
+& $PY vision/extract_frames.py --folders camera_records_cubes --out data/extracted_images_<tag>
+& $PY vision/baseline_eval.py --out-dir experiments/results_baseline_<tag>
+& $PY vision/train_and_eval.py --dataset data/datasets/dataset_v2 --run-name v2_full_dataset   # --epochs 2 for a smoke test
+& $PY vision/eval_only.py --run-dir experiments/runs/<run> --eval-name <new_subfolder>
+& $PY vision/auto_label.py --out data/auto_labels/auto_labels_<tag>
 ```
 Every output folder must be new. The scripts refuse to write into an existing folder or into
-`v1_49imgs/` / `results_baseline/`. Deps: `ultralytics opencv-python numpy pandas matplotlib rosbags pyrealsense2`.
-Heavy training can run on Colab (T4); copy the run back to `runs/detect/runs_toy_sorter/<run>/`.
+`v1_49imgs/` / `experiments/results_baseline/`. Deps: `ultralytics opencv-python numpy pandas matplotlib rosbags pyrealsense2`.
+Heavy training can run on Colab (T4); copy the run back to `experiments/runs/<run>/`.
 
 ## Hard rules
 1. **English only** in code, comments, docstrings, logs, commit messages, and docs.
-2. **Split by video, never by frame:** `train` = vid00–vid16, `valid` = vid17–vid20, `test` = vid21–vid23
-   (`VIDEO_SPLITS` in `vision/common.py`). Adjacent frames are near-duplicates, so mixing them leaks data.
-3. **Never overwrite** `runs/detect/runs_toy_sorter/v1_49imgs/` or `results_baseline/`. Use a new
+2. **Split by video, never by frame** (`VIDEO_SPLITS` in `vision/common.py`). Adjacent frames are
+   near-duplicates, so mixing them leaks data. Lego: train vid00–16, valid vid17–20, test vid21–23.
+   2026-12-15 sessions (toy count grows within each session): valid = 27, 34, 37, 45, 52;
+   test = 30, 39, 48, 54, 57; all other new videos are train. Spread valid/test across each session.
+3. **Never overwrite** `experiments/runs/v1_49imgs/` or `experiments/results_baseline/`. Use a new
    run name or folder for every experiment.
 4. **D435i Min-Z:** depth is `0` (invalid) closer than ~28–30 cm at 848x480/1280x720 (~16–20 cm at
    424x240/640x480). Mount the camera ≥ 35–45 cm above the pickup plane. Treat `0` as "no reading".
@@ -66,11 +88,14 @@ Heavy training can run on Colab (T4); copy the run back to `runs/detect/runs_toy
 6. Python 3.12, type hints, `pathlib.Path`. Reuse `vision/common.py` instead of copying helpers.
 7. **The repo is public:** never commit images, recordings, datasets, weights, credentials, or course
    documents. Use the team workflow: branch → push → pull request.
+8. **Keep the folder tidy:** nothing new at the root. Inputs go under `data/`, outputs under
+   `experiments/`, local course/report files under `docs/course/`. Remove empty or duplicate folders
+   and `__pycache__/`, and keep the directory map above up to date.
 
 ## Label formats
 `dataset_v1` labels are polygons (`cls x1 y1 … xn yn`). Auto-labels are boxes (`cls xc yc w h`).
 `common.parse_yolo_row` handles both. The original root scripts read polygons as boxes, which made
-`v1_49imgs/custom_test_eval/` and the class-agnostic numbers in `results_baseline/` **invalid**. Use
+`v1_49imgs/custom_test_eval/` and the class-agnostic numbers in `experiments/results_baseline/` **invalid**. Use
 the `*_fixed` folders instead.
 
 ## Reference metrics (V1 `v1_49imgs`, test = 15 images / 24 toys / 2 empty frames)

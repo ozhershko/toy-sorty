@@ -1,33 +1,43 @@
 # Roadmap
 
-Status as of 2026-12-02.
+Status as of 2026-12-15.
 
 ## ✅ Completed
 - [x] D435i firmware recovery and update to 5.17.3.10 (SDK v2.59.2).
 - [x] Recorded 24 `.db3` bags of Toy Type 1 (building blocks: single, grouped, empty background) →
-      `depth_camera_record/`.
+      `data/depth_camera_record/`.
 - [x] `check_topics.py`: listed the color and depth topics in the bags.
 - [x] `extract_frames.py`: direct SQLite + `rosbags` extraction, every 2nd frame, Laplacian blur filter.
-- [x] Manual cleaning: hand frames removed → about 593 frames in `extracted_images/`.
+- [x] Manual cleaning: hand frames removed → about 593 frames in `data/extracted_images/`.
 - [x] `dataset_v1`: 49 images labeled in Roboflow (polygons, class `Lego tile`), video-level split
       26 / 8 / 15.
-- [x] Baseline: COCO `yolo11n.pt` zero-shot → `results_baseline/` (toy mAP 0, 11 FP on empty frames).
-- [x] V1 fine-tuning, `runs/detect/runs_toy_sorter/v1_49imgs/` (80 epochs): validation mAP@50 0.867,
+- [x] Baseline: COCO `yolo11n.pt` zero-shot → `experiments/results_baseline/` (toy mAP 0, 11 FP on empty frames).
+- [x] V1 fine-tuning, `experiments/runs/v1_49imgs/` (80 epochs): validation mAP@50 0.867,
       test mAP@50 0.985 (Ultralytics `val`).
 - [x] Evaluation suite (`eval_only.py`): threshold sweep, trade-off plot, SORT/UNSORTED visualizations.
-- [x] `README_RESULTS.md` (English) and `README_RESULTS_HEBREW.md`.
+- [x] `vision/README_RESULTS.md` (English) and `docs/course/README_RESULTS_HEBREW.md` (local only).
 
-## ▶ Next immediate step: Toy Type 1 full dataset (V2)
+## ▶ Next immediate step: 2-class MVP dataset (Lego tiles + cubes)
+- [x] Recorded 34 more bags on 2026-12-15: cubes (vid24–40), Lego + cubes (vid41–55), empty (vid56–57).
+- [x] Reorganized the project: inputs under `data/`, outputs under `experiments/`. Recordings in
+      `data/depth_camera_record/<session>/`; global `vidNN` numbering kept stable.
+- [x] Video-level split for vid24–57 in `VIDEO_SPLITS` (valid/test spread across each session).
+- [ ] Extract frames of the new sessions → manual cleaning.
+- [ ] Label a seed set of cube/mixed frames by hand (both classes), train a quick 2-class model,
+      auto-label the rest (old Lego frames included) and review everything in Roboflow.
+- [ ] More recording sessions (other rooms/lighting) before training V2.
+
+### Earlier V2 steps (Lego only)
 - [x] Fixed the GT loader (polygon + box rows) and moved the shared code into `vision/common.py` and
       `vision/evaluation.py`.
 - [x] Re-ran V1 evaluation → `v1_49imgs/custom_test_eval_fixed/`: **sorting precision 95.7% @ 0.85**,
-      recall 91.7%, rejection 8.3%, 0 FP on empty frames. Baseline → `results_baseline_fixed/`.
+      recall 91.7%, rejection 8.3%, 0 FP on empty frames. Baseline → `experiments/results_baseline_fixed/`.
 - [x] Scripts take CLI arguments (`--run-name`, `--run-dir`, `--dataset`, `--out-dir`) and refuse to
       overwrite protected or existing folders.
-- [x] `vision/auto_label.py` → `auto_labels_v1/`: 544 frames, 998 boxes, split by video
+- [x] `vision/auto_label.py` → `data/auto_labels/auto_labels_v1/`: 544 frames, 998 boxes, split by video
       (train 289 / valid 92 / test 163). 223 frames are high priority (48 with no detection, 175 with
       a box below 0.85).
-- [ ] Upload each split folder of `auto_labels_v1/` to the **matching** Roboflow split, using the
+- [ ] Upload each split folder of `data/auto_labels/auto_labels_v1/` to the **matching** Roboflow split, using the
       boxes as pre-annotations. Review every image, starting from `review_queue.csv`: fix boxes, delete
       false positives, add missed toys, and apply the occlusion rule (≥ 50–60% visible).
 - [ ] Export `dataset_v2` (640x640) with the **same video-level split** (train vid00–16, valid vid17–20,

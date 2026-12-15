@@ -1,7 +1,7 @@
 """Fine-tune a YOLO11 detector on a toy dataset, then run the test-set evaluation suite.
 
 Example:
-    python vision/train_and_eval.py --dataset dataset_v2 --run-name v2_full_dataset
+    python vision/train_and_eval.py --dataset data/datasets/dataset_v2 --run-name v2_full_dataset
     python vision/train_and_eval.py --run-name sanity_2ep --epochs 2      # quick smoke test
 """
 
@@ -12,22 +12,22 @@ from pathlib import Path
 
 from ultralytics import YOLO
 
-from common import PROJECT_ROOT, assert_safe_output, resolve
+from common import RUNS_DIR, assert_safe_output, resolve
 from evaluation import evaluate_on_test
 
-RUNS_PROJECT = PROJECT_ROOT / "runs" / "detect" / "runs_toy_sorter"
+RUNS_PROJECT = RUNS_DIR
 
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
     parser.add_argument("--run-name", required=True, help="New, unique run name (e.g. v2_full_dataset)")
-    parser.add_argument("--dataset", default="dataset_v1", help="Dataset folder with data.yaml")
-    parser.add_argument("--model", default="yolo11n.pt", help="Starting weights (yolo11n.pt / yolo11s.pt)")
+    parser.add_argument("--dataset", default="data/datasets/dataset_v1", help="Dataset folder with data.yaml")
+    parser.add_argument("--model", default="experiments/pretrained/yolo11n.pt", help="Starting weights (experiments/pretrained/yolo11n.pt or yolo11s.pt)")
     parser.add_argument("--epochs", type=int, default=80)
     parser.add_argument("--imgsz", type=int, default=640)
     parser.add_argument("--batch", type=int, default=8)
     parser.add_argument("--patience", type=int, default=20)
-    parser.add_argument("--baseline-json", default="results_baseline_fixed/baseline_summary.json")
+    parser.add_argument("--baseline-json", default="experiments/results_baseline_fixed/baseline_summary.json")
     return parser.parse_args()
 
 
