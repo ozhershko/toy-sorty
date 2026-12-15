@@ -28,6 +28,7 @@ final_project/
 ├── data/            local: everything that is input to training
 │   ├── depth_camera_record/<session>/*.db3   raw RealSense bags, one subfolder per session
 │   ├── extracted_images/                     ~594 cleaned 1280x720 frames, vid00–vid23 (V1 set)
+│   ├── extracted_images_2026-12-15/          3,055 frames, vid24–vid57, blur cutoff 25, NOT yet cleaned
 │   ├── nonsense/                             frames rejected during manual cleaning (keep)
 │   ├── datasets/dataset_vN/                  Roboflow exports
 │   └── auto_labels/auto_labels_vN/           pre-labels for Roboflow review
@@ -41,7 +42,7 @@ final_project/
 |---|---|
 | `vision/common.py` | Shared helpers: paths (`DATA_DIR`, `EXPERIMENTS_DIR`, `RUNS_DIR`, `RECORDINGS_DIR`), video split, polygon/box label parser, IoU, matching, protected-folder guard |
 | `vision/evaluation.py` | Test-set evaluation suite (Ultralytics val + threshold sweep + SORT/UNSORTED images) |
-| `vision/check_topics.py`, `vision/extract_frames.py` | `.db3` topic listing; frame extraction (every 2nd frame, Laplacian blur < 80 dropped) |
+| `vision/check_topics.py`, `vision/extract_frames.py` | `.db3` topic listing; frame extraction (every 2nd frame, drop Laplacian variance < `--blur-threshold`: 80 for V1, 25 for plain floor/room scenes) |
 | `vision/baseline_eval.py` | Zero-shot COCO `yolo11n.pt` benchmark |
 | `vision/train_and_eval.py`, `vision/eval_only.py` | Fine-tune + evaluate; evaluate existing weights |
 | `vision/auto_label.py` | Pre-label unlabeled frames with a trained model for Roboflow review |
@@ -62,9 +63,10 @@ Run from the project root with **Windows-native Python 3.12** (RealSense USB acc
 through WSL). From WSL, call `/mnt/c/Users/murmo/AppData/Local/Programs/Python/Python312/python.exe`.
 ```powershell
 $PY = "C:\Users\murmo\AppData\Local\Programs\Python\Python312\python.exe"
+# In WSL bash instead: PY=/mnt/c/Users/murmo/AppData/Local/Programs/Python/Python312/python.exe
 & $PY vision/check_topics.py
 & $PY vision/extract_frames.py --list
-& $PY vision/extract_frames.py --folders camera_records_cubes --out data/extracted_images_<tag>
+& $PY vision/extract_frames.py --folders camera_records_cubes --blur-threshold 25 --out data/extracted_images_<tag>
 & $PY vision/baseline_eval.py --out-dir experiments/results_baseline_<tag>
 & $PY vision/train_and_eval.py --dataset data/datasets/dataset_v2 --run-name v2_full_dataset   # --epochs 2 for a smoke test
 & $PY vision/eval_only.py --run-dir experiments/runs/<run> --eval-name <new_subfolder>

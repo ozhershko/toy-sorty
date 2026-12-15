@@ -6,7 +6,7 @@ so extracting only some subfolders still gives each frame its permanent name.
 Examples:
     python vision/extract_frames.py --list
     python vision/extract_frames.py --folders camera_records_cubes camera_records_lego_and_cubes \
-        camera_records_no_toy --out data/extracted_images_2026-12-15
+        camera_records_no_toy --blur-threshold 25 --out data/extracted_images_2026-12-15
 """
 
 from __future__ import annotations
@@ -22,7 +22,7 @@ from common import RECORDINGS_DIR, list_recordings, resolve
 
 COLOR_TOPIC = "/device_0/sensor_1/Color_0/image/data"
 SAMPLE_EVERY_N = 2  # Extract every 2nd frame (~3 FPS out of 6 FPS)
-BLUR_THRESHOLD = 80.0  # Lower value allows slightly softer images
+BLUR_THRESHOLD = 80.0  # V1 value (textured workbench). Plain scenes score lower: use --blur-threshold 25.
 
 
 def parse_args() -> argparse.Namespace:
@@ -32,6 +32,12 @@ def parse_args() -> argparse.Namespace:
         "--folders", nargs="*", default=None, help="Subfolders of data/depth_camera_record/ to extract (default: all)"
     )
     parser.add_argument("--out", help="New output folder (must not exist)")
+    parser.add_argument(
+        "--blur-threshold",
+        type=float,
+        default=BLUR_THRESHOLD,
+        help="Drop frames whose Laplacian variance is below this (scene-dependent; 25 for 2026-12-15)",
+    )
     return parser.parse_args()
 
 
@@ -100,7 +106,7 @@ def main() -> None:
                 elif encoding in ("yuyv", "yuv422_yuy2"):
                     img = cv2.cvtColor(img, cv2.COLOR_YUV2BGR_YUY2)
 
-                if img is not None and not is_blurry(img):
+                if img is not None and not is_blurry(img, args.blur_threshold):
                     out_file = out_dir / f"vid{vid_idx:02d}_frame{saved_count:04d}.jpg"
                     cv2.imwrite(str(out_file), img)
                     saved_count += 1

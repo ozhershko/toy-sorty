@@ -45,7 +45,9 @@ collection to live 3D localization and arm commands.
 - Deserializes `sensor_msgs/Image` CDR blobs with `rosbags` (`Stores.LATEST`, falling back to
   `ROS2_HUMBLE`), then converts `rgb8` and `yuyv` frames to BGR.
 - Keeps every 2nd frame (`SAMPLE_EVERY_N = 2`, about 3 FPS).
-- Drops blurry frames when the Laplacian variance is below `BLUR_THRESHOLD = 80.0`.
+- Drops blurry frames when the Laplacian variance is below `--blur-threshold` (default 80.0, tuned on
+  the textured workbench of V1). Plain floor/room scenes score much lower even when sharp (sharp ≈ 35–40,
+  motion blur ≈ 14), so the 2026-12-15 sessions were extracted with 25: 231 frames at 80 → 3,055 at 25.
 - Names output `vidNN_frameNNNN.jpg`, where `NN` is the index of the bag in sorted filename order.
   The **`vidNN` prefix is the grouping key for the leakage-free split.**
 - Manual pass afterward: frames with hands were deleted, and rejected frames went to `data/nonsense/`.

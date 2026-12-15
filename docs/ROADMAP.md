@@ -22,9 +22,15 @@ Status as of 2026-12-15.
 - [x] Reorganized the project: inputs under `data/`, outputs under `experiments/`. Recordings in
       `data/depth_camera_record/<session>/`; global `vidNN` numbering kept stable.
 - [x] Video-level split for vid24–57 in `VIDEO_SPLITS` (valid/test spread across each session).
-- [ ] Extract frames of the new sessions → manual cleaning.
-- [ ] Label a seed set of cube/mixed frames by hand (both classes), train a quick 2-class model,
-      auto-label the rest (old Lego frames included) and review everything in Roboflow.
+- [x] Extracted the new sessions with `--blur-threshold 25` → `data/extracted_images_2026-12-15/`:
+      3,055 frames (cubes 1,506 · mixed 1,521 · empty 28; ≈ 2,012 train / 420 valid / 623 test).
+- [ ] Manual cleaning of those frames (hands, motion blur) → `data/nonsense/`. Optionally thin the
+      busiest videos (e.g. keep every 2nd frame) first to reduce labeling work.
+- [ ] Upload `data/auto_labels/auto_labels_v1/` (old Lego frames, 1 class, valid as is) to the matching
+      Roboflow splits and review; add the class `cube` to the Roboflow project.
+- [ ] Label a seed set (~50–60) of cube/mixed frames by hand (both classes), train a quick 2-class
+      helper model, auto-label the remaining new frames and review them in Roboflow.
+      Code still needed: seed-set picker, multi-folder `auto_label.py`, dataset split checker.
 - [ ] More recording sessions (other rooms/lighting) before training V2.
 
 ### Earlier V2 steps (Lego only)
