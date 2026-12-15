@@ -24,8 +24,12 @@ Status as of 2026-12-15.
 - [x] Video-level split for vid24–57 in `VIDEO_SPLITS` (valid/test spread across each session).
 - [x] Extracted the new sessions with `--blur-threshold 25` → `data/extracted_images_2026-12-15/`:
       3,055 frames (cubes 1,506 · mixed 1,521 · empty 28; ≈ 2,012 train / 420 valid / 623 test).
-- [ ] Manual cleaning of those frames (hands, motion blur) → `data/nonsense/`. Optionally thin the
-      busiest videos (e.g. keep every 2nd frame) first to reduce labeling work.
+- [x] Second blur pass on the saved JPEGs: kept Laplacian variance ≥ 40, but at least the 10
+      sharpest frames of every video → 1,274 frames kept (≈ 878 train / 107 valid / 289 test);
+      1,756 moved to `data/nonsense/blur_2026-12-15/` (not deleted, can be rescued). A global score
+      cannot separate blur well on plain floors, and frames with hands score high, so a manual pass
+      is still needed.
+- [ ] Manual cleaning of the remaining frames (mostly hands) → `data/nonsense/`.
 - [ ] Upload `data/auto_labels/auto_labels_v1/` (old Lego frames, 1 class, valid as is) to the matching
       Roboflow splits and review; add the class `cube` to the Roboflow project.
 - [ ] Label a seed set (~50–60) of cube/mixed frames by hand (both classes), train a quick 2-class

@@ -28,8 +28,8 @@ final_project/
 ├── data/            local: everything that is input to training
 │   ├── depth_camera_record/<session>/*.db3   raw RealSense bags, one subfolder per session
 │   ├── extracted_images/                     ~594 cleaned 1280x720 frames, vid00–vid23 (V1 set)
-│   ├── extracted_images_2026-12-15/          3,055 frames, vid24–vid57, blur cutoff 25, NOT yet cleaned
-│   ├── nonsense/                             frames rejected during manual cleaning (keep)
+│   ├── extracted_images_2026-12-15/          1,274 frames, vid24–vid57 (blur-filtered, hands not yet removed)
+│   ├── nonsense/                             rejected frames (keep); blur_2026-12-15/ = 1,756 auto-rejected
 │   ├── datasets/dataset_vN/                  Roboflow exports
 │   └── auto_labels/auto_labels_vN/           pre-labels for Roboflow review
 ├── experiments/     local: everything that is output of training/evaluation
