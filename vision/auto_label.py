@@ -9,7 +9,7 @@ video-level split, so each folder can be uploaded to the matching Roboflow split
     <out>/review_queue.csv                one row per image, most uncertain first
 
 Example:
-    python vision/auto_label.py --out auto_labels_v1
+    python vision/auto_label.py --out data/auto_labels/auto_labels_v2
 """
 
 from __future__ import annotations
@@ -37,10 +37,10 @@ RTL_MARK = "‏"
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
-    parser.add_argument("--weights", default="runs/detect/runs_toy_sorter/v1_49imgs/weights/best.pt")
-    parser.add_argument("--images", default="extracted_images", help="Folder of vidNN_frameNNNN.jpg frames")
+    parser.add_argument("--weights", default="experiments/runs/v1_49imgs/weights/best.pt")
+    parser.add_argument("--images", default="data/extracted_images", help="Folder of vidNN_frameNNNN.jpg frames")
     parser.add_argument(
-        "--exclude-dataset", default="dataset_v1", help="Skip frames already labeled in this dataset"
+        "--exclude-dataset", default="data/datasets/dataset_v1", help="Skip frames already labeled in this dataset"
     )
     parser.add_argument("--out", required=True, help="New output folder (must not exist)")
     parser.add_argument("--conf", type=float, default=0.25, help="Low floor keeps recall high for review")

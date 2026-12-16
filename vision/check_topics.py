@@ -2,15 +2,14 @@
 
 import sqlite3
 
-from common import PROJECT_ROOT
+from common import RECORDINGS_DIR, list_recordings
 
-# Pick the first .db3 file in the recordings folder
-db3_files = sorted((PROJECT_ROOT / "depth_camera_record").glob("*.db3"))
+db3_files = list_recordings()
 if not db3_files:
-    print("No .db3 files found in 'depth_camera_record' folder!")
+    print(f"No .db3 files found under '{RECORDINGS_DIR}'!")
 else:
     first_file = db3_files[0]
-    print(f"Inspecting: {first_file.name}\n")
+    print(f"Inspecting: {first_file.relative_to(RECORDINGS_DIR)}\n")
 
     conn = sqlite3.connect(first_file)
     cursor = conn.cursor()

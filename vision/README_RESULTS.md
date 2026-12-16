@@ -3,14 +3,14 @@
 > **Correction (2026-12-02):** the original scripts parsed the polygon labels of `dataset_v1` as
 > `xc yc w h`, which made the custom metrics in `v1_49imgs/custom_test_eval/` and the class-agnostic
 > baseline numbers invalid. Use the corrected outputs instead:
-> `runs/detect/runs_toy_sorter/v1_49imgs/custom_test_eval_fixed/` and `results_baseline_fixed/`
+> `experiments/runs/v1_49imgs/custom_test_eval_fixed/` and `experiments/results_baseline_fixed/`
 > (same file names and columns as described below). Those folders also add `at_threshold_085_recall`.
 > The fixed baseline warms up the model first, so `avg_inference_time_ms` is about 60 ms instead of about 500 ms.
 
 This document explains all the files, tables (CSV/JSON), and plots generated across both evaluation runs:
 
-1. **`results_baseline/`** – Performance evaluation of the raw, pre-trained YOLO model (before fine-tuning on our custom toy dataset).
-2. **`runs/detect/runs_toy_sorter/v1_49imgs/`** – Training logs and test evaluation results after fine-tuning the model on our custom dataset.
+1. **`experiments/results_baseline/`** – Performance evaluation of the raw, pre-trained YOLO model (before fine-tuning on our custom toy dataset).
+2. **`experiments/runs/v1_49imgs/`** – Training logs and test evaluation results after fine-tuning the model on our custom dataset.
 
 ---
 
@@ -30,7 +30,7 @@ This document explains all the files, tables (CSV/JSON), and plots generated acr
 
 ---
 
-## Part A: `results_baseline/` Directory (Before Fine-Tuning)
+## Part A: `experiments/results_baseline/` Directory (Before Fine-Tuning)
 
 Here, we ran the out-of-the-box `yolo11n.pt` model (pre-trained on 80 general COCO categories such as person, chair, book, bottle, and teddy bear—which has never seen our specific building blocks).
 
@@ -61,7 +61,7 @@ Here, we ran the out-of-the-box `yolo11n.pt` model (pre-trained on 80 general CO
 
 ---
 
-## Part B: `runs/detect/runs_toy_sorter/v1_49imgs/` Directory (After Fine-Tuning)
+## Part B: `experiments/runs/v1_49imgs/` Directory (After Fine-Tuning)
 
 ### 1. Files in the Main Training Directory
 * **`weights/best.pt`**: The trained model weights ("brain") saved at the epoch with the highest validation performance. We will use this file for auto-labeling the remaining dataset and eventually on the robot.
