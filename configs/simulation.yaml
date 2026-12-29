@@ -1,0 +1,103 @@
+# Synthetic metres, kg, seconds, radians and N m. Never use as kit measurements.
+mode: simulation
+classes: {block: blue, kapla: green, domino: yellow}
+unsorted: pink
+policy: {minimum: 0.25, sort: 0.85, visible: 0.6}
+model: {path: local/best.pt, format: pt, backend: cpu, size: 640, resize: stretch}
+# Smallest full top area per class in square metres. The visible fraction is relative to it.
+footprints: {default: 0.001089}
+# Height of the grasp point above half of the object height, per class.
+grasp_offset_z: {default: 0.0}
+zones:
+  blue: [[108, 160, 120], [126, 255, 255]]
+  green: [[50, 160, 120], [70, 255, 255]]
+  yellow: [[24, 160, 120], [36, 255, 255]]
+  pink: [[143, 160, 120], [158, 255, 255]]
+tape: {min_pixels: 200, aspect: 1.6, boundary: 0.6, clearance: 0.025, half_side: 0.067, floor: 0, release_height: 0.016}
+serial: {baud: 115200, timeout_s: 0.24, heartbeat_s: 0.1, watchdog_ms: 300}
+camera:
+  profile: synthetic-v1
+  width: 400
+  height: 320
+  fx: 210
+  fy: 210
+  cx: 200
+  cy: 160
+  distortion: [0,0,0,0,0]
+  min_z: 0.25
+  max_z: 1.2
+  spread: 0.009
+  floor: 0
+  surface_z: [0.008,0.065]
+  T_base_cam: [[0,-1,0,0.32],[-1,0,0,0],[0,0,-1,0.55],[0,0,0,1]]
+  T_arm_base: [[1,0,0,0],[0,1,0,0],[0,0,1,0],[0,0,0,1]]
+navigation:
+  near: 0.16
+  far: 0.20
+  lateral: 0.018
+  min_clearance: 0.10
+  pulse_ms: 100
+  yaw_rad_per_ms: 0.0052359878
+  m_per_ms: 0.0004
+  fine_ms: 8
+  scan_ms: 100
+  scan_views: 13
+  align_steps: 80
+  reacquire: 2
+  blind_steps: 8
+  blind_shift: 0.06
+  empty_sweeps: 2
+# age covers inference on a slow host while the base stands still. arm_age covers one observation.
+# settle_s is the time from the end of a motion until an exposure counts as stationary.
+limits: {age: 0.8, arm_age: 0.25, settle_s: 0.05, step_s: 1.5, state_s: 6, mission_s: 300, steps: 1500,
+  retries_per_toy: 1, camera_retries: 2, camera_recoveries: 3, hold_s: 20}
+arm:
+  axes: [[0,0,1],[0,-1,0],[0,-1,0]]
+  links: [[0,0,0.10],[0.13,0,0],[0.12,0,0]]
+  com: [[0,0,0.05],[0.06,0,0],[0.055,0,0]]
+  mass: [0.04,0.05,0.045]
+  torque: [0.25,0.48,0.30]
+  bounds: [[-1.4,1.4],[-1.5,2.0],[-2.75,2.75]]
+  payload: [0.005,0.055]
+  uncertainty: 0.01
+  tool: [0.015,0,0]
+  carry: [0.12,0,0.14]
+  workspace: [[0.08,-0.09,0.004],[0.24,0.09,0.26]]
+  min_link_z: 0.002
+  max_moment: 0.40
+  margin: 1.4
+  speed: 2.4
+  acceleration: 9.0
+  clearance: 0.045
+  max_step: 0.045
+  wrist: [-1.571, 1.571]
+  jaw: [0.01, 0.05]
+  grip_s: 0.5
+  pose_error: 0.012
+  sag: 0.009
+  joint_error: 0.06
+  max_current: 1.8
+  min_voltage: 4.6
+  max_temperature: 55
+world:
+  # Sensor and actuator imperfections. Rates are multiples of the values that navigation assumes.
+  seed: 7
+  sensor_min_z: 0.2
+  depth_noise_m: 0.0015
+  camera_latency_s: 0.03
+  inference_s: 0.3
+  yaw_gain: 1.04
+  forward_gain: 0.97
+  arm: {lag_s: 0.004, noise_m: 0.0005, compliance_m_per_nm: 0.01, bias: [0.001, -0.001, 0]}
+  toy_side: 0.033
+  toy_height: 0.016
+  # x, y, class, detection confidence, visible fraction
+  toys:
+    a: [0.34,0.045,block,0.96,1]
+    b: [0.36,-0.14,kapla,0.93,0.8]
+    c: [0.46,0.13,domino,0.90,0.4]
+    d: [0.21,0.26,block,0.61,1]
+    e: [0.27,-0.29,other,0.92,1]
+    f: [0.09,0.32,kapla,0.18,1]
+  reveal: {c: a}
+  zones: {blue: [0.58,0.33], green: [0.52,-0.32], yellow: [0.02,-0.22], pink: [-0.08,0.20]}

@@ -4,68 +4,43 @@ Toy Sorty is a university capstone project exploring a mobile robot that can ide
 
 **Project Home:** [Toy Sorty — Project Home in Notion](https://app.notion.com/p/419dd5f0c83d81c59c41f715ae176f6f?pvs=204)
 
-> **Project status:** This repository is an initial project scaffold. The hardware, sensing, and software choices below describe the proposal in the Milestone 1 report. No autonomous sorting implementation, trained model, dataset, or runnable application is included yet.
+**Software MVP, simulation only.** The repository includes a deterministic RGB-D sorting simulator, optional local YOLO and camera adapters, calibration and motion planning tools, and a locked ESP32 serial bench sketch. There is no validated physical autonomous mode. All values in configs/simulation.yaml are illustrative. The historical V1 detector results have a separate scope.
 
-## Objectives and scope
+## Quick start
 
-The proposed system will recognize toy types, locate them in the play area, move to them, and place or group them by type. A low-confidence or unknown object should go to an “unsure” destination rather than be guessed.
+From the checkout root in PowerShell with native Python 3.12 run
 
-The proposed MVP is smaller: sort two toy types plus “unsure” into three groups. It may push or otherwise move toys rather than grasp them, and it has no time limit. The longer-term goal is to handle three toy types, grasp and place them into separate bins, and operate within a reasonable time.
-
-## Proposed system architecture
-
-The Milestone 1 proposal describes a camera feeding images to a Raspberry Pi. A proposed YOLO object-detection model and robot control logic would run on the Pi. The Pi would send movement and manipulation commands to the ESP32 on the mobile robot and gripper. The camera would then observe the updated scene for the next decision.
-
-```mermaid
-flowchart LR
-    Camera --> Pi["Raspberry Pi: YOLO + control logic"]
-    Pi --> ESP32["ESP32: mobile base + gripper"]
-    ESP32 --> Scene["Toy play area"]
-    Scene --> Camera
+```powershell
+python -m venv .venv
+$py = ".\.venv\Scripts\python.exe"
+& $py -m pip install --only-binary=:all: -r requirements.txt -c constraints.txt
+& $py -m pytest -q
+& $py -m integration.simulate
+& $py -m integration.simulate --fault sag --trace
 ```
 
-The report mentions a depth camera as a possibility; the camera type and the method for converting detections into robot navigation targets remain to be finalized.
+The last command deliberately stops with exit code 2. Exit code 3 means that the search ended with unsorted toys. On Linux use python3.12 and .venv/bin/python. No robot, weights, ROS installation or network access is needed for simulation after dependency setup.
 
-## Proposed hardware and software
+The default scene has three known classes, an unsure zone, partial occlusion, a low-confidence toy, an unknown label and a detection below the confidence floor. The controller re-observes between short pulses, checks the entire arm path, verifies pickup and placement, then scans again. Completion can include objects that the policy leaves alone. See [integration and two-class setup](docs/INTEGRATION_GUIDE.md) and [measured software results](docs/TEST_REPORT.md).
 
-| Area | Proposal in the report | Status |
-| --- | --- | --- |
-| Mobile platform and arm | Acebott QD001 with QD007 gripper/arm extension; ESP32 controller | Proposed |
-| Sensors | Ultrasonic, IR, and trace sensors supplied with the platform | Proposed |
-| Camera | Camera for toy images; a depth camera is under consideration | Not finalized |
-| Onboard computer | Raspberry Pi for the vision model and robot control logic | Proposed |
-| Toy perception | YOLO-based object detection and toy classification | Proposed; no model or dataset committed |
-| Firmware | ESP32 control, expected to use Arduino-compatible tooling | Proposed; no project firmware committed |
-| High-level software | Vision and robot control software on the Raspberry Pi | Proposed; interfaces and dependencies not finalized |
+## Project map
 
-## Repository structure
+| Area | Implementation and evidence |
+|---|---|
+| High-level control | integration/ contracts, state machine, serial, simulation and [architecture](docs/ARCHITECTURE.md) |
+| Perception | vision/ with [model workflow](docs/MODEL_TRAINING_GUIDE.md), [calibration](docs/CALIBRATION_GUIDE.md) and [historic results](vision/README_RESULTS.md) |
+| Mobility and arm | navigation/ visual steering and tape, manipulation/ load checks and fault recovery |
+| ESP32 | firmware/toy_sorty/ and [protocol, build and supervised upload](docs/COMMUNICATION_PROTOCOL.md) |
+| Testing and commissioning | tests/, [kit checklist](docs/HARDWARE_CHECKLIST.md), [external work](docs/REMAINING_TASKS.md), [roadmap](docs/ROADMAP.md) |
+| Development | [workflow](docs/DEVELOPMENT_WORKFLOW.md), [skills](docs/SKILLS_GUIDE.md), [progress](docs/CODEX_PROGRESS.md) |
 
-| Directory | Intended contents |
-| --- | --- |
-| `docs/` | Project decisions, interface notes, and technical documentation |
-| `firmware/` | ESP32 and robot-platform firmware |
-| `vision/` | Image collection, toy detection/classification, and model evaluation |
-| `navigation/` | Robot movement and target-location logic |
-| `manipulation/` | Gripper and toy-pickup or pushing logic |
-| `integration/` | Raspberry Pi, ESP32, camera, and subsystem integration |
-| `tests/` | Component and end-to-end verification |
-
-## Development setup
-
-Clone the repository and open the project:
-
-```bash
-git clone https://github.com/ozhershko/toy-sorty.git
-cd toy-sorty
-```
-
-The repository currently contains documentation and empty module directories only, so there are no build or run commands yet. When implementation begins, each module should document its board, dependencies, wiring, and run/test instructions. Do not expect a trained model, toy dataset, or operational robot from this scaffold.
+This repository is public. Keep recordings, datasets, model files, credentials, reports, calibration captures and vendor materials private. Use local/ for private setup. Never overwrite historical runs.
 
 ## Team contribution workflow
 
 The project team is Oz Hershkovitz and Merav Leibovitze. Each student should use their own GitHub account and commit their own work with a meaningful message, as required by the course guidelines.
 
-1. Get repository access from the owner before pushing to this private repository.
+1. Get repository access from the owner before pushing to this public repository.
 2. Create a focused branch for your change.
 3. Commit with a message that describes the change (for example, `Add camera calibration notes`).
 4. Push the branch and open a pull request for review.
