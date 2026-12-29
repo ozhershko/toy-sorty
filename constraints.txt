@@ -1,7 +1,7 @@
 # Versions that passed the full suite on 2026-12-29. colorama is needed on Windows only.
 # Use with: pip install -r requirements.txt -c constraints.txt
 colorama==0.4.6
-numpy==2.6.0
+numpy==2.5.5
 opencv-python==5.1.0.95
 packaging==26.4
 pluggy==1.7.0
