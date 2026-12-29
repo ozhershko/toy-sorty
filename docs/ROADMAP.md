@@ -1,6 +1,6 @@
 # Roadmap
 
-Status as of 2026-12-15.
+Status as of 2026-12-29.
 
 ## ✅ Completed
 - [x] D435i firmware recovery and update to 5.17.3.10 (SDK v2.59.2).
@@ -29,9 +29,23 @@ Status as of 2026-12-15.
       1,756 moved to `data/nonsense/blur_2026-12-15/` (not deleted, can be rescued). A global score
       cannot separate blur well on plain floors, and frames with hands score high, so a manual pass
       is still needed.
-- [ ] Manual cleaning of the remaining frames (mostly hands) → `data/nonsense/`.
-- [ ] Upload `data/auto_labels/auto_labels_v1/` (old Lego frames, 1 class, valid as is) to the matching
-      Roboflow splits and review; add the class `cube` to the Roboflow project.
+- [x] Manual cleaning of the remaining frames (hands, blur): 1,274 → 1,072.
+- [x] Rescued 761 good frames from `data/nonsense/blur_2026-12-15/` with `vision/review_frames.py`
+      → 1,833 clean frames (≈ 1,254 train / 249 valid / 330 test).
+- [x] `vision/pick_seed.py` → `data/seed_2026-12-24/`: 67 frames (55 train / 12 valid) to label by hand.
+- [x] Seed frames labeled in Roboflow; version 2 exported → `data/datasets/dataset_seed_2cls/`
+      (116 images: 81 / 20 / 15; boxes Lego 145, cube 138). `check_splits.py`: OK.
+- [x] Helper model `seed_2cls_helper` (Colab T4) → `experiments/runs/seed_2cls_helper/`:
+      val mAP@50 0.935 (both classes), P 0.89, R 0.89.
+- [x] `auto_label.py` with the helper → `data/auto_labels/auto_labels_2026-12-15/`: 1,766 frames,
+      ~8,600 boxes (1,199 train / 237 valid / 330 test), 763 high-priority. Typical errors: hands
+      labeled `Lego tile`, missed toys at the back, duplicate boxes in crowded scenes.
+- [ ] Upload `auto_labels_2026-12-15` per split (folder + `data.yaml`) to Roboflow.
+- [ ] Review in Roboflow, in this order: test + valid (old and new) exactly → train high-priority
+      (`review_queue.csv`) → skim the rest of train. Boxes only (no polygons): Ultralytics detection
+      trains on boxes.
+- [x] Uploaded `data/auto_labels/auto_labels_v1/` (old Lego frames, boxes) to the matching Roboflow
+      splits, replacing the unlabeled copies; class `cube` added. Review still to do.
 - [ ] Label a seed set (~50–60) of cube/mixed frames by hand (both classes), train a quick 2-class
       helper model, auto-label the remaining new frames and review them in Roboflow.
       Code still needed: seed-set picker, multi-folder `auto_label.py`, dataset split checker.

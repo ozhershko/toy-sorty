@@ -28,10 +28,13 @@ final_project/
 ├── data/            local: everything that is input to training
 │   ├── depth_camera_record/<session>/*.db3   raw RealSense bags, one subfolder per session
 │   ├── extracted_images/                     ~594 cleaned 1280x720 frames, vid00–vid23 (V1 set)
-│   ├── extracted_images_2026-12-15/          1,274 frames, vid24–vid57 (blur-filtered, hands not yet removed)
+│   ├── extracted_images_2026-12-15/          1,833 clean frames, vid24–vid57 (≈1,254 train / 249 valid / 330 test)
+│   ├── seed_2026-12-24/                      67 seed frames (55 train / 12 valid), copies; labeled in Roboflow v2
 │   ├── nonsense/                             rejected frames (keep); blur_2026-12-15/ = 1,756 auto-rejected
-│   ├── datasets/dataset_vN/                  Roboflow exports
-│   └── auto_labels/auto_labels_vN/           pre-labels for Roboflow review
+│   ├── datasets/dataset_vN/                  Roboflow exports (dataset_seed_2cls = Roboflow v2: v1 + seed, 2 classes)
+│   └── auto_labels/                          pre-labels for Roboflow review (+ review_queue.csv)
+│       ├── auto_labels_v1/                   544 old Lego frames, V1 model (uploaded to Roboflow 2026-12-29)
+│       └── auto_labels_2026-12-15/           1,766 new frames, helper model, 2 classes (1,199 / 237 / 330)
 ├── experiments/     local: everything that is output of training/evaluation
 │   ├── runs/<run>/                           training runs (weights/, eval subfolders)
 │   ├── results_baseline*/                    zero-shot COCO baselines
@@ -45,12 +48,16 @@ final_project/
 | `vision/check_topics.py`, `vision/extract_frames.py` | `.db3` topic listing; frame extraction (every 2nd frame, drop Laplacian variance < `--blur-threshold`: 80 for V1, 25 for plain floor/room scenes) |
 | `vision/baseline_eval.py` | Zero-shot COCO `yolo11n.pt` benchmark |
 | `vision/train_and_eval.py`, `vision/eval_only.py` | Fine-tune + evaluate; evaluate existing weights |
-| `vision/auto_label.py` | Pre-label unlabeled frames with a trained model for Roboflow review |
+| `vision/auto_label.py` | Pre-label unlabeled frames (one or more `--images` folders, skipping frames in `--exclude-dataset` exports) for Roboflow review |
+| `vision/check_splits.py` | Check a Roboflow export: every image in its video's split, no video/frame in two splits; boxes per class. Run before every training |
+| `vision/pick_seed.py` | Copy a spread-out seed set (2–3 frames per train/valid video) into `<out>/train|valid/` for hand labeling |
+| `vision/review_frames.py` | Keyboard review of a frame folder (K keep → move to `--keep-dir`, D skip, U undo, Q quit; resumable) |
 | `data/depth_camera_record/` | `camera_records_lego/` (24 bags, 2026-11-24), `camera_records_cubes/` (17), `camera_records_lego_and_cubes/` (15), `camera_records_no_toy/` (2) (2026-12-15). 6 FPS. |
 | `data/datasets/dataset_v1/` | Roboflow export v1, 1 class `Lego tile`, 640x640 stretched, **polygon labels**, train ×3 augmented |
 | `data/auto_labels/auto_labels_v1/` | 544 pre-labeled frames from V1, grouped by split, plus `review_queue.csv` |
 | `experiments/results_baseline/` | **Protected.** Original baseline (class-agnostic numbers are invalid, see below) |
 | `experiments/results_baseline_fixed/` | Baseline re-run with the fixed loader |
+| `experiments/runs/seed_2cls_helper/` | 2-class helper model (Colab T4, Roboflow v2 = v1 + 67 seed): val mAP@50 0.935, P 0.89, R 0.89. Used only for pre-labeling |
 | `experiments/runs/v1_49imgs/` | **Protected V1 run.** `weights/best.pt`, `custom_test_eval/` (invalid), `custom_test_eval_fixed/` (valid) |
 
 `vidNN` = index of the `.db3` among **all** bags under `data/depth_camera_record/` sorted by file name, ignoring
@@ -71,6 +78,7 @@ $PY = "C:\Users\murmo\AppData\Local\Programs\Python\Python312\python.exe"
 & $PY vision/train_and_eval.py --dataset data/datasets/dataset_v2 --run-name v2_full_dataset   # --epochs 2 for a smoke test
 & $PY vision/eval_only.py --run-dir experiments/runs/<run> --eval-name <new_subfolder>
 & $PY vision/auto_label.py --out data/auto_labels/auto_labels_<tag>
+& $PY vision/review_frames.py --src data/nonsense/blur_2026-12-15 --keep-dir data/extracted_images_2026-12-15
 ```
 Every output folder must be new. The scripts refuse to write into an existing folder or into
 `v1_49imgs/` / `experiments/results_baseline/`. Deps: `ultralytics opencv-python numpy pandas matplotlib rosbags pyrealsense2`.
@@ -87,6 +95,10 @@ Heavy training can run on Colab (T4); copy the run back to `experiments/runs/<ru
 4. **D435i Min-Z:** depth is `0` (invalid) closer than ~28–30 cm at 848x480/1280x720 (~16–20 cm at
    424x240/640x480). Mount the camera ≥ 35–45 cm above the pickup plane. Treat `0` as "no reading".
 5. **Occlusion rule:** label and target only toys that are ≥ 50–60% visible.
+   **Labeling rules (2 classes):** `cube` = foam cube, with or without dots; `Lego tile` = any
+   building brick. Bricks **interlocked** (need force to separate) = one box; toys only resting on
+   or touching each other = one box each. Interlocked stacks are rare by design (too heavy for the
+   gripper). Frames with no toys stay in, with no boxes. Class names are exact: `cube`, `Lego tile`.
 6. Python 3.12, type hints, `pathlib.Path`. Reuse `vision/common.py` instead of copying helpers.
 7. **The repo is public:** never commit images, recordings, datasets, weights, credentials, or course
    documents. Use the team workflow: branch → push → pull request.
