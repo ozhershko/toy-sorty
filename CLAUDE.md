@@ -65,6 +65,20 @@ subfolders (`common.list_recordings`): vid00–23 = lego (`vid00` = `20261124_16
 vid41–55 = lego + cubes, vid56–57 = no toy. `extract_frames.py --list` prints the mapping. Every new video
 must be added to `VIDEO_SPLITS` before its frames are labeled.
 
+## Working on two computers
+The project is worked on from two computers (this WSL terminal and the Claude desktop app on another
+PC). Only git and Roboflow are shared; Claude's own memory is per computer and is **not** shared.
+- **Session start:** `git pull` on the current branch, then read `docs/ROADMAP.md` for the latest state.
+- **Session end:** update `docs/ROADMAP.md` (what was done, what is next, which local data folders
+  changed), keep this file's directory map current, then commit and push.
+- **Shared state lives in git:** decisions, rules and status belong in this file or `docs/ROADMAP.md`,
+  not only in Claude's memory.
+- **Labels live in Roboflow** (`toy-sorting` project): always build datasets from a Roboflow export and
+  run `vision/check_splits.py` on it. Local `data/` and `experiments/` folders (git-ignored) can differ
+  between computers; copy a folder only when a step on the other computer needs it.
+- Explain steps the user does by hand (Roboflow, Colab, terminal) as exact numbered steps: where, in
+  what order, steps vs. options. Keep prose out of code blocks.
+
 ## Commands
 Run from the project root with **Windows-native Python 3.12** (RealSense USB access does not work
 through WSL). From WSL, call `/mnt/c/Users/murmo/AppData/Local/Programs/Python/Python312/python.exe`.

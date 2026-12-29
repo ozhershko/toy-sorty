@@ -40,7 +40,11 @@ Status as of 2026-12-29.
 - [x] `auto_label.py` with the helper → `data/auto_labels/auto_labels_2026-12-15/`: 1,766 frames,
       ~8,600 boxes (1,199 train / 237 valid / 330 test), 763 high-priority. Typical errors: hands
       labeled `Lego tile`, missed toys at the back, duplicate boxes in crowded scenes.
-- [ ] Upload `auto_labels_2026-12-15` per split (folder + `data.yaml`) to Roboflow.
+- [ ] Upload `auto_labels_2026-12-15` per split (folder + `data.yaml`) to Roboflow. **Do this from
+      the first computer** (the only one with the folder); after that, review works from anywhere.
+- Local data only on the first computer (as of 2026-12-29): recordings (48 GB), all extracted frames,
+  `auto_labels_*`, `seed_2026-12-24`, the Roboflow exports, and the runs `v1_49imgs` and
+  `seed_2cls_helper` (helper weights are needed to pre-label future sessions).
 - [ ] Review in Roboflow, in this order: test + valid (old and new) exactly → train high-priority
       (`review_queue.csv`) → skim the rest of train. Boxes only (no polygons): Ultralytics detection
       trains on boxes.
