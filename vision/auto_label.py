@@ -1,15 +1,17 @@
 """Pre-label unlabeled frames with a trained detector, for human review in Roboflow.
 
-Frames already present in an existing Roboflow dataset are skipped. Output is grouped by the
-video-level split, so each folder can be uploaded to the matching Roboflow split without leakage:
+Frames already present in the given Roboflow exports (--exclude-dataset) are skipped. Output is grouped
+by the video-level split, so each folder can be uploaded to the matching Roboflow split without leakage:
 
     <out>/train|valid|test/images/*.jpg   original 1280x720 frames (copied)
     <out>/train|valid|test/labels/*.txt   YOLO boxes "cls xc yc w h" (normalized; empty = no toy found)
     <out>/data.yaml                       class names for the Roboflow import
     <out>/review_queue.csv                one row per image, most uncertain first
 
-Example:
-    python vision/auto_label.py --out auto_labels_v1
+Example (2-class helper model on the 2026-12-15 frames, skipping the hand-labeled seed frames):
+    python vision/auto_label.py --weights experiments/runs/seed_2cls_helper/weights/best.pt \
+        --images data/extracted_images_2026-12-15 --exclude-dataset data/datasets/dataset_seed_2cls \
+        --out data/auto_labels/auto_labels_2026-12-15
 """
 
 from __future__ import annotations
@@ -37,10 +39,15 @@ RTL_MARK = "‏"
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
-    parser.add_argument("--weights", default="runs/detect/runs_toy_sorter/v1_49imgs/weights/best.pt")
-    parser.add_argument("--images", default="extracted_images", help="Folder of vidNN_frameNNNN.jpg frames")
+    parser.add_argument("--weights", default="experiments/runs/v1_49imgs/weights/best.pt")
     parser.add_argument(
-        "--exclude-dataset", default="dataset_v1", help="Skip frames already labeled in this dataset"
+        "--images", nargs="+", default=["data/extracted_images"], help="Folder(s) of vidNN_frameNNNN.jpg frames"
+    )
+    parser.add_argument(
+        "--exclude-dataset",
+        nargs="*",
+        default=["data/datasets/dataset_v1"],
+        help="Roboflow export(s) whose frames are already labeled and must be skipped",
     )
     parser.add_argument("--out", required=True, help="New output folder (must not exist)")
     parser.add_argument("--conf", type=float, default=0.25, help="Low floor keeps recall high for review")
@@ -56,11 +63,11 @@ def already_labeled_keys(dataset_dir: Path) -> set[str]:
     return {k for k in keys if k}
 
 
-def select_frames(images_dir: Path, exclude: set[str]) -> tuple[list[Path], dict[str, int]]:
+def select_frames(images_dirs: list[Path], exclude: set[str]) -> tuple[list[Path], dict[str, int]]:
     """Choose unlabeled, well-named frames; return them with skip counts for the log."""
     selected: list[Path] = []
     skipped = {"duplicate_copy": 0, "already_labeled": 0, "bad_name": 0}
-    for path in list_images(images_dir):
+    for path in (p for d in images_dirs for p in list_images(d)):
         if path.name.startswith(RTL_MARK):
             skipped["duplicate_copy"] += 1
         elif frame_key(path.name) is None:
@@ -89,8 +96,8 @@ def main() -> None:
     if out_dir.exists():
         raise FileExistsError(f"Output folder already exists: {out_dir}")
 
-    exclude = already_labeled_keys(resolve(args.exclude_dataset))
-    frames, skipped = select_frames(resolve(args.images), exclude)
+    exclude = set().union(*(already_labeled_keys(resolve(d)) for d in args.exclude_dataset))
+    frames, skipped = select_frames([resolve(d) for d in args.images], exclude)
     print(f"Selected {len(frames)} frames to pre-label; skipped {skipped}.")
 
     model = YOLO(str(resolve(args.weights)))
@@ -117,6 +124,7 @@ def main() -> None:
                 "video": f"vid{video_index(path.name):02d}",
                 "split": split,
                 "detections": len(dets),
+                **{f"n_{name.replace(' ', '_')}": sum(c == i for c, _, _ in dets) for i, name in enumerate(names)},
                 "uncertain_lt_085": uncertain,
                 "min_conf": round(min(confs), 4) if confs else None,
                 "max_conf": round(max(confs), 4) if confs else None,

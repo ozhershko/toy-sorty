@@ -1,7 +1,7 @@
 """Evaluate an already-trained detector on the test split without retraining.
 
 Example (V1 re-evaluation into a new folder):
-    python vision/eval_only.py --run-dir runs/detect/runs_toy_sorter/v1_49imgs \
+    python vision/eval_only.py --run-dir experiments/runs/v1_49imgs \
         --eval-name custom_test_eval_fixed
 """
 
@@ -17,8 +17,8 @@ def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
     parser.add_argument("--run-dir", required=True, help="Training run folder containing weights/best.pt")
     parser.add_argument("--eval-name", required=True, help="New subfolder of --run-dir for the outputs")
-    parser.add_argument("--dataset", default="dataset_v1", help="Dataset folder with data.yaml and test/")
-    parser.add_argument("--baseline-json", default="results_baseline_fixed/baseline_summary.json")
+    parser.add_argument("--dataset", default="data/datasets/dataset_v1", help="Dataset folder with data.yaml and test/")
+    parser.add_argument("--baseline-json", default="experiments/results_baseline_fixed/baseline_summary.json")
     return parser.parse_args()
 
 

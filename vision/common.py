@@ -9,6 +9,14 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 
 IMAGE_SUFFIXES = {".jpg", ".jpeg", ".png"}
 
+# Local, git-ignored folders (see the directory map in CLAUDE.md).
+DATA_DIR = PROJECT_ROOT / "data"  # recordings, frames, datasets, auto-labels
+EXPERIMENTS_DIR = PROJECT_ROOT / "experiments"  # training runs, baselines, pretrained weights
+RUNS_DIR = EXPERIMENTS_DIR / "runs"
+
+# Raw RealSense bags, one subfolder per recording session/content (e.g. camera_records_lego/).
+RECORDINGS_DIR = DATA_DIR / "depth_camera_record"
+
 # Decision thresholds for the Reject Option.
 SORT_THRESHOLD = 0.85
 UNSORTED_MIN_THRESHOLD = 0.25
@@ -16,15 +24,27 @@ IOU_THRESHOLD = 0.50
 
 # Folders that hold finished experiments and must never be overwritten.
 PROTECTED_DIRS = [
-    PROJECT_ROOT / "runs" / "detect" / "runs_toy_sorter" / "v1_49imgs",
-    PROJECT_ROOT / "results_baseline",
+    RUNS_DIR / "v1_49imgs",
+    EXPERIMENTS_DIR / "results_baseline",
 ]
 
 # Video-level split: frames from one recording never appear in two splits.
-VIDEO_SPLITS = {
-    "train": range(0, 17),  # vid00-vid16
-    "valid": range(17, 21),  # vid17-vid20
-    "test": range(21, 24),  # vid21-vid23
+# Within each 2026-12-15 session the toy count grows from the first video to the last, so valid/test
+# videos are spread across the session (few, medium and many toys) instead of taken from its end,
+# and train always keeps the most crowded video. Run extract_frames.py --list for the bag mapping.
+_LEGO = range(0, 24)  # vid00-vid23, camera_records_lego (2026-11-24); split used by dataset_v1
+_CUBES = range(24, 41)  # vid24-vid40, camera_records_cubes
+_MIXED = range(41, 56)  # vid41-vid55, camera_records_lego_and_cubes
+_NO_TOY = range(56, 58)  # vid56-vid57, camera_records_no_toy
+
+_VALID = {*range(17, 21), 27, 34, 37, 45, 52}
+_TEST = {*range(21, 24), 30, 39, 48, 54, 57}
+_ALL = {*_LEGO, *_CUBES, *_MIXED, *_NO_TOY}
+
+VIDEO_SPLITS: dict[str, frozenset[int]] = {
+    "train": frozenset(_ALL - _VALID - _TEST),
+    "valid": frozenset(_VALID),
+    "test": frozenset(_TEST),
 }
 
 _VIDEO_RE = re.compile(r"vid(\d{2})_frame(\d{4})")
@@ -71,6 +91,17 @@ def split_for_video(vid_idx: int) -> str:
         if vid_idx in indices:
             return split
     raise ValueError(f"Video index {vid_idx} is not assigned to any split.")
+
+
+def list_recordings(recordings_dir: Path = RECORDINGS_DIR) -> list[Path]:
+    """List every .db3 bag under the recordings folder, in global video-index order.
+
+    The position in this list is the video index NN used in 'vidNN_frameNNNN' frame names.
+    Bags are sorted by file name only (a YYYYMMDD_HHMMSS timestamp), never by subfolder, so
+    moving bags between subfolders does not renumber them, and new recordings get new,
+    higher indices. Never add a bag whose timestamp is older than an existing one.
+    """
+    return sorted(recordings_dir.rglob("*.db3"), key=lambda p: p.name)
 
 
 def list_images(directory: Path) -> list[Path]:

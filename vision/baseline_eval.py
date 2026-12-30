@@ -1,7 +1,7 @@
 """Benchmark the COCO-pretrained YOLO11n (no fine-tuning) on the toy test split.
 
 Example:
-    python vision/baseline_eval.py --out-dir results_baseline_fixed
+    python vision/baseline_eval.py --out-dir experiments/results_baseline_<tag>
 """
 
 from __future__ import annotations
@@ -23,8 +23,8 @@ CONF_THRESHOLD = 0.25
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
     parser.add_argument("--out-dir", required=True, help="New output folder (must not be results_baseline)")
-    parser.add_argument("--dataset", default="dataset_v1")
-    parser.add_argument("--model", default="yolo11n.pt")
+    parser.add_argument("--dataset", default="data/datasets/dataset_v1")
+    parser.add_argument("--model", default="experiments/pretrained/yolo11n.pt")
     return parser.parse_args()
 
 
