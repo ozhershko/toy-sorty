@@ -46,7 +46,10 @@ Status as of 2026-12-30.
   `auto_labels_*`, `seed_2026-12-24`, the Roboflow exports, and the runs `v1_49imgs` and
   `seed_2cls_helper` (helper weights are needed to pre-label future sessions).
 - [x] 2026-12-30: test and valid batches reviewed in Roboflow (reported by the user).
-- [ ] Review train in Roboflow: 611 high-priority frames (116 old Lego, 495 new) first.
+- [x] 2026-12-30: tagged the high-priority train frames `review-high` in Roboflow (619 images:
+      610 of the 611 from `review_queue.csv` plus 9 extra vid55 frames; `vid03_frame0025.jpg` is
+      not in Roboflow). Filter the Dataset view by this tag to review them.
+- [ ] Review train in Roboflow: the `review-high` frames first, then skim the rest of train.
 - (order used) Review in Roboflow, in this order: test + valid (old and new) exactly → train high-priority
       (`review_queue.csv`) → skim the rest of train. Boxes only (no polygons): Ultralytics detection
       trains on boxes.
