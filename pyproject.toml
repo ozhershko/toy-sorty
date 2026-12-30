@@ -1,0 +1,21 @@
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+[tool.ruff.lint]
+select = ["E4","E7","E9","F"]
+[tool.ruff.lint.per-file-ignores]
+"vision/extract_frames.py" = ["F401"] # Historical script, unchanged.
+[tool.ruff.format]
+# Historical experiment scripts, kept as they were run.
+exclude = [
+  "vision/auto_label.py",
+  "vision/baseline_eval.py",
+  "vision/check_topics.py",
+  "vision/eval_only.py",
+  "vision/evaluation.py",
+  "vision/extract_frames.py",
+  "vision/train_and_eval.py",
+]
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = [".", "tests"]

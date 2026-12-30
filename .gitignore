@@ -96,3 +96,89 @@ yolo11*.pt
 # OS / editor / Claude Code local files
 desktop.ini
 .claude/settings.local.json
+
+# Private commissioning inputs, calibration captures and local kit material
+/local/
+/QD007*/
+*.npz
+*.npy
+*.jpg
+*.jpeg
+*.png
+*.mp4
+*.avi
+*.pdf
+*.zip
+*.sb3
+*.safetensors
+*.bin
+*.jsonl
+
+# Handoff notes with local paths and personal details
+/*Handoff*.md
+
+# Private folders of the reorganized vision data
+/data/
+/experiments/
+/docs/course/
+
+# More images, video, 3D captures and recordings
+*.heic
+*.heif
+*.webp
+*.bmp
+*.gif
+*.tif
+*.tiff
+*.mov
+*.mkv
+*.webm
+*.m4v
+*.mcap
+*.ply
+*.pcd
+*.svo
+
+# More documents, tables and cloud shortcuts
+*.doc
+*.pptx
+*.ppt
+*.xlsx
+*.xls
+*.gdoc
+*.gsheet
+*.gslides
+*.csv
+
+# More model and data containers
+*.h5
+*.hdf5
+*.pkl
+*.pickle
+*.joblib
+*.ckpt
+*.torchscript
+*.tar
+*.gz
+*.7z
+*.rar
+
+# Credentials
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa*
+id_ed25519*
+credentials*.json
+client_secret*.json
+service-account*.json
+secrets.*
+!secrets.example.*
+
+# Calibration results and capture settings outside local/
+fit-*.json
+pairs*.json
+survey*.json
+capture.json
+calibration*.json

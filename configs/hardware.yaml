@@ -1,0 +1,11 @@
+# Commissioning record template. No hardware execution path is enabled.
+mode: hardware
+validated: false
+camera: {profile: null, mount_id: null, serial_number: null, min_z: null, max_z: null, max_latency_s: null, calibration: null}
+serial: {port: null, baud: 115200, timeout_s: 0.24, heartbeat_s: 0.1, watchdog_ms: 300}
+arm: {axes: null, links: null, com: null, mass: null, torque: null, payload: null, bounds: null, tool: null, wrist: null, jaw: null, grip_s: null}
+# Four joints (base, shoulder, elbow, wrist) with sign, offset, low and high in degrees, and the claw
+# with open, closed, low and high. manipulation/servo.py refuses missing values.
+servo: {joints: null, claw: null}
+navigation: {stopping_distance: null, settle_s: null, yaw_rad_per_ms: null, m_per_ms: null, obstacle_coverage: null}
+safety: {cutoff_test: null, power_test: null, pose_feedback: null, load_test: null}

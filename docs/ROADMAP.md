@@ -67,3 +67,16 @@ Status as of 2026-12-02.
 
 ### Phase 6: Final report
 - [ ] Before/after tables, threshold trade-off plots, 3D localization error, end-to-end trial results.
+
+## Software MVP (simulation only)
+
+- [x] Offline mission simulation with class routing, rejection, repeated observation, verified simulated
+      placements and bounded faults.
+- [x] Local model interface, class-aware evaluation, replay, camera adapter, transform fitting, tape
+      detection, sampled joint loads and recovery checks.
+- [x] TS2 controller with link recovery, heartbeat, staged arm frames and an independent stop timer. ARM
+      stays locked.
+- [x] Identity by floor position, measured visible fraction, tilted camera support, grasp size and
+      orientation, final approach below the depth range.
+- [ ] Obtain private assets and QD001 libraries, measure and validate each physical subsystem, then
+      implement gated hardware execution. Follow [remaining work](REMAINING_TASKS.md).

@@ -1,0 +1,13 @@
+# Versions that passed the full suite on 2026-12-29. colorama is needed on Windows only.
+# Use with: pip install -r requirements.txt -c constraints.txt
+colorama==0.4.6
+numpy==2.5.5
+opencv-python==5.1.0.95
+packaging==26.4
+pluggy==1.7.0
+Pygments==2.21.1
+iniconfig==2.3.1
+pyserial==3.5
+pytest==9.2.0
+PyYAML==6.0.5
+ruff==0.17.8
