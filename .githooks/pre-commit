@@ -1,0 +1,6 @@
+#!/bin/sh
+# Enable once per clone with: git config core.hooksPath .githooks
+if [ -x .venv/Scripts/python.exe ]; then python=.venv/Scripts/python.exe
+elif [ -x .venv/bin/python ]; then python=.venv/bin/python
+else python=python; fi
+exec "$python" -m pytest -q -p no:cacheprovider tests/test_repository.py

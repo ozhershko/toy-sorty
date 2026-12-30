@@ -1,10 +1,52 @@
-# System Architecture
+# System architecture
+
+The Pi-side Python 3.12 code consumes typed contracts from integration/contracts.py. The active composition root is integration/simulate.py. Offline training is separate. No ROS, SLAM or cloud service participates in control.
+
+```text
+Camera --> timestamped BGR + aligned optical Z --> Detector --> identity + visible fraction
+                      |                              |
+                      +--> TapeZones        Geometry + policy
+                                 |                  |
+                                 +----> Mission <---+----- Safety / Calibration
+                                           |
+                    Feedback pulses ---- RobotTransport ---- ESP32 watchdog
+                                           |
+                       LoadAwareMotionPlanner + Manipulation
+                                           |
+                               independent ArmObservation
+```
+
+### Transition rules
+
+| States | Exit condition |
+|---|---|
+| Init, handshake, calibrate | Stop confirmed, HELLO, verified calibration, observed empty reference and explicit enable |
+| Scan, select | Fresh eligible target or another cleared view. Repeated clear scans plus full heading coverage of the current scan end in COMPLETE. INCOMPLETE means that toys which should have been sorted remain |
+| Approach, align | Same track, label and destination, valid depth and visibility. Below the depth range a bounded number of steps may use RGB and the height measured before. Stop after each pulse, require a second aligned observation. Bound reacquisition |
+| Plan, pick/lift, verify grasp | Feasible sampled path and clear sweep, actual pose and retained object. Skip infeasible paths |
+| Search zone, transport | Bounded scan for one matching outline, stopped pulse corrections and independent hold checks |
+| Place, verify place, rescan | Valid interior with clearance, feasible path, empty grip and positive destination evidence. Retire the track only then, and confirm in the next scan that the toy lies inside a zone |
+| Fault, recover, stop | Latch first. Only a camera interruption or missed pick at an independently verified empty reference can retry. Each toy and the camera have separate budgets. Recheck calibration and handshake. Otherwise require the operator |
+
+State entry logs include deadlines on the controller clock. Per-state deadlines, motion counts, hold duration, global time and a step budget limit retries. Devices must bound blocking operations themselves. A cooperative host deadline cannot interrupt a driver. A failed stop is unconfirmed. Any unexpected exception also stops the mission and still produces a report. If a toy may still be in the gripper, the report says so and tells the operator what to do. Frames carry their exposure time. The mission discards those from before a motion ended and settled. The microcontroller protocol has its own lease and refuses uncommissioned motion.
+
+Known labels at or above sort go to their assigned colors. Several class hypotheses for one toy lower its confidence. Remaining detections at or above minimum may use the optional reject color only under the same geometry and manipulation gates. Confidence cannot certify visibility or mass. Toy selection prefers a nearby visible class target. Re-observation can reveal previously hidden targets. World truth and synthetic time are confined to adapters and verification.
+
+### Load and observation model
+
+Each local rotation acts before its outgoing link translation. COM offsets are in that rotated link frame. For joint j sum all downstream (COM minus pivot) cross gravitational force vectors, including the upper payload plus uncertainty at the tool, then project onto the transformed axis. Also check the horizontal first moment about the base against a configured conservative cap. Interpolate joint waypoints with cubic smoothstep, binding peak speed and acceleration, sampling joint and TCP bounds and floor clearance. Apply a heuristic dynamic multiplier and margin before comparing each axis with its safe torque. The base axis carries no gravity load, so add its inertia torque separately. The plan includes claw events with a dwell and a wrist angle, and rejects toys that do not fit the jaws. Rank alternatives by peak utilization with exposure, hold, extension and duration penalties. The synthetic yaw/two-pitch IK tries both elbow signs and two lift heights. A physical solver must preserve actual branch continuity, wrist and jaw loads, collisions and calibration. These static estimates cannot certify thermal limits, tipping on acceleration, backlash or supply capacity.
+
+GroundTracker keeps identities in the floor plane with a small Kalman filter. Pulses predict the base motion, and tape zones and known toys correct it. The estimate serves identity only, never navigation or placement.
+
+ArmFaultDetector compares independent feedback with expected state. A sag symptom does not by itself invalidate a rigid body transform. RecoveryController permits no blind release, re-homing or torque override. See [calibration](CALIBRATION_GUIDE.md), [protocol](COMMUNICATION_PROTOCOL.md) and [integration](INTEGRATION_GUIDE.md).
+
+## Historical offline pipeline
 
 End-to-end perception for the autonomous toy-sorting mobile manipulator, from offline data
 collection to live 3D localization and arm commands.
 
 ```
- OFFLINE (implemented)                                           LIVE (planned)
+ OFFLINE (implemented)                                           ORIGINAL LIVE PROPOSAL
  ─────────────────────                                           ──────────────
  RealSense Viewer ─► data/depth_camera_record/<session>/*.db3         D435i (pyrealsense2)
         │  extract_frames.py (SQLite + rosbags CDR)                 │ color + depth, rs.align(color)
@@ -71,7 +113,7 @@ Workspace `Toy Sorting` → project `toy-sorting`, exported in YOLOv8/YOLO11 for
    to match training; the boxes are normalized, so they apply unchanged to the original 1280x720 frame.
    Output goes to `data/auto_labels/auto_labels_v1/{train,valid,test}/`, assigned by video ID, plus a
    `review_queue.csv` sorted with the most uncertain frames first (no detections, or any box < 0.85).
-3. Upload images and pre-labels to Roboflow. A human corrects boxes, deletes false positives, and adds
+3. Review images and pre-labels locally. A human corrects boxes, deletes false positives, and adds
    missed toys. The occlusion rule applies here: do not label toys that are less than 50–60% visible.
 4. Export `dataset_v2` with the **same video-level split**, train `v2_full_dataset`, and evaluate.
 5. Repeat for each new toy class.
@@ -119,41 +161,3 @@ write into existing or protected folders.
 - **Sorting precision** = TP / (TP + FP) among detections with conf ≥ threshold. Target: > 90–95% at 0.85.
 - **Rejection rate** = FN / GT, the share of toys sent to the UNSORTED bin or skipped.
 - **FP on empty frames.** Target: 0. A false positive here makes the arm grasp at nothing.
-
-## 5. Live perception and 3D localization (planned)
-
-Runs on Windows-native Python during development and on the Jetson/RPi later.
-
-1. **Streams:** `rs.pipeline` with color and depth enabled, then `rs.align(rs.stream.color)` so that
-   depth pixels line up with color pixels (`aligned_depth_to_color`). Read the intrinsics from
-   `color_frame.profile.as_video_stream_profile().intrinsics`.
-2. **Detection:** run YOLO11 `best.pt` on the color frame. The training data was 640x640 *stretched*
-   from 16:9. Feed frames the same way (resize to 640x640, then rescale boxes back to 1280x720), or
-   retrain with letterboxing, to avoid aspect-ratio domain shift.
-3. **Filtering:**
-   - Reject option: keep `conf ≥ 0.85` → SORT, `0.25–0.85` → UNSORTED, `< 0.25` → drop.
-   - Occlusion rule: skip toys that are less than 50–60% visible (a learned heuristic from the labeling
-     policy, plus a check that box depth is consistent with the surrounding area).
-4. **Depth sampling:** read `Z` at the box center `(u, v)`. For robustness, take the median of the
-   non-zero values in a small window (about 5x5 to 9x9). `0` means invalid; skip the target or
-   re-observe it. Convert units with `depth_scale` (D435i default: 0.001 m per unit).
-5. **Deprojection (pinhole):**
-   `X = (u − cx)·Z / fx`, `Y = (v − cy)·Z / fy`, `Z = Z`. The SDK equivalent is
-   `rs.rs2_deproject_pixel_to_point(intrin, [u, v], Z)`. This step also corrects for distortion.
-6. **Frame transform:** apply the camera → arm-base transform `T_base_cam` from hand-eye or fixed-mount
-   calibration to get the grasp point in the arm frame.
-
-### Min-Z constraint (D435i)
-Stereo depth returns `0` closer than about 28–30 cm at 848x480/1280x720 (about 16–20 cm at
-424x240/640x480). Mount the camera **≥ 35–45 cm** above the pickup plane, or lower the depth
-resolution during live inference. The mount height also sets the field of view and the toy's pixel
-size, so new training data should be recorded at the final mount height.
-
-## 6. Robot interface (planned)
-
-- Target compute: NVIDIA Jetson or Raspberry Pi for perception, ESP32 for low-level motor and servo
-  control.
-- Message per target: `{class, conf, decision: SORT|UNSORTED, X, Y, Z (arm frame), timestamp}`.
-- Controller loop: perceive → choose the best target (highest confidence and unoccluded) → approach →
-  grasp → re-perceive to verify the pick → drop in the class bin or the UNSORTED bin.
-- Transport: to be decided (ROS 2 topic, or serial/UART to the ESP32).

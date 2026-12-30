@@ -8,8 +8,8 @@ Team repo: `github.com/ozhershko/toy-sorty` (**public**). Module folders: `visio
 
 Two-stage pipeline (see `docs/ARCHITECTURE.md`):
 1. **2D detection (ML):** fine-tuned YOLO11n (`ultralytics`) on RGB → boxes + confidence.
-2. **3D localization (deterministic geometry):** depth at the box center from `aligned_depth_to_color`
-   + pinhole intrinsics → `(X, Y, Z)`. **No ML is trained on depth maps.**
+2. **3D localization (deterministic geometry):** consensus depth of the inner box region, aligned to
+   color, + lens model and calibration → `(X, Y, Z)` in the base frame. **No ML is trained on depth maps.**
 
 **Decision rule (Reject Option):** `conf >= 0.85` → SORT into class bin · `0.25 <= conf < 0.85` →
 UNSORTED / reject bin · `conf < 0.25` → ignored. **Target: sorting precision > 90–95%** at 0.85.
@@ -81,10 +81,9 @@ PC). Only git and Roboflow are shared; Claude's own memory is per computer and i
 
 ## Commands
 Run from the project root with **Windows-native Python 3.12** (RealSense USB access does not work
-through WSL). From WSL, call `/mnt/c/Users/murmo/AppData/Local/Programs/Python/Python312/python.exe`.
+through WSL). From WSL, call the same Windows `python.exe` through `/mnt/c/...`.
 ```powershell
-$PY = "C:\Users\murmo\AppData\Local\Programs\Python\Python312\python.exe"
-# In WSL bash instead: PY=/mnt/c/Users/murmo/AppData/Local/Programs/Python/Python312/python.exe
+$PY = "$env:LOCALAPPDATA\Programs\Python\Python312\python.exe"
 & $PY vision/check_topics.py
 & $PY vision/extract_frames.py --list
 & $PY vision/extract_frames.py --folders camera_records_cubes --blur-threshold 25 --out data/extracted_images_<tag>
