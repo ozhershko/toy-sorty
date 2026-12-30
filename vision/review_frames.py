@@ -36,9 +36,13 @@ QUIT_KEYS = {ord("q"), ord("Q"), 27}  # 'q', Esc
 
 
 def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawTextHelpFormatter
+    )
     parser.add_argument("--src", required=True, help="Folder of frames to review")
-    parser.add_argument("--keep-dir", required=True, help="Existing folder that kept frames move into")
+    parser.add_argument(
+        "--keep-dir", required=True, help="Existing folder that kept frames move into"
+    )
     return parser.parse_args()
 
 
@@ -61,7 +65,9 @@ def render(path: Path, position: int, total: int, kept: int) -> np.ndarray:
     img = cv2.imread(str(path))
     scale = min(MAX_W / img.shape[1], MAX_H / img.shape[0], 1.0)
     img = cv2.resize(img, (int(img.shape[1] * scale), int(img.shape[0] * scale)))
-    status = f"{position}/{total}  kept {kept}  {path.name}   K/Right=keep  D/Left=skip  U=undo  Q=quit"
+    status = (
+        f"{position}/{total}  kept {kept}  {path.name}   K/Right=keep  D/Left=skip  U=undo  Q=quit"
+    )
     cv2.rectangle(img, (0, 0), (img.shape[1], 34), (0, 0, 0), -1)
     cv2.putText(img, status, (8, 24), cv2.FONT_HERSHEY_SIMPLEX, 0.65, (255, 255, 255), 2)
     return img
@@ -113,7 +119,9 @@ def main() -> None:
     kept = sum(d == "keep" for _, d in decisions)
     print(f"Reviewed {len(decisions)}/{total}; kept {kept} (moved to {keep_dir}).")
     if len(decisions) == total:
-        print(f"All frames reviewed. The rest stay in {src}; delete {LOG_NAME} there once you are done.")
+        print(
+            f"All frames reviewed. The rest stay in {src}; delete {LOG_NAME} there once you are done."
+        )
 
 
 if __name__ == "__main__":

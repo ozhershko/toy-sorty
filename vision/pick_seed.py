@@ -24,12 +24,20 @@ from common import list_images, resolve, split_for_video, video_index
 
 
 def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
-    parser.add_argument("--images", required=True, help="Folder of cleaned vidNN_frameNNNN.jpg frames")
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawTextHelpFormatter
+    )
+    parser.add_argument(
+        "--images", required=True, help="Folder of cleaned vidNN_frameNNNN.jpg frames"
+    )
     parser.add_argument("--out", required=True, help="New output folder (must not exist)")
     parser.add_argument("--per-video", type=int, default=2, help="Frames per video with few frames")
-    parser.add_argument("--per-busy-video", type=int, default=3, help="Frames per video with many frames")
-    parser.add_argument("--busy-min-frames", type=int, default=60, help="A video with this many frames is busy")
+    parser.add_argument(
+        "--per-busy-video", type=int, default=3, help="Frames per video with many frames"
+    )
+    parser.add_argument(
+        "--busy-min-frames", type=int, default=60, help="A video with this many frames is busy"
+    )
     return parser.parse_args()
 
 

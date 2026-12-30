@@ -25,7 +25,9 @@ SPLITS = ("train", "valid", "test")
 
 
 def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawTextHelpFormatter
+    )
     parser.add_argument("--dataset", required=True, help="Roboflow export folder with data.yaml")
     return parser.parse_args()
 
@@ -70,11 +72,18 @@ def main() -> None:
             if expected != split:
                 errors.append(f"{split}: {key} belongs to '{expected}' (vid{vid:02d})")
             label = dataset / split / "labels" / f"{img.stem}.txt"
-            rows = [r.split() for r in label.read_text().splitlines() if r.strip()] if label.exists() else []
+            rows = (
+                [r.split() for r in label.read_text().splitlines() if r.strip()]
+                if label.exists()
+                else []
+            )
             if not rows:
                 n_empty += 1
             boxes.update(int(r[0]) for r in rows)
-        print(f"{split:6} {n_images:>7} {n_empty:>6} " + " ".join(f"{boxes[i]:>10}" for i in range(len(names))))
+        print(
+            f"{split:6} {n_images:>7} {n_empty:>6} "
+            + " ".join(f"{boxes[i]:>10}" for i in range(len(names)))
+        )
 
     for vid, splits in sorted(videos_in_split.items()):
         if len(splits) > 1:
@@ -87,7 +96,9 @@ def main() -> None:
         if len(errors) > 50:
             print(f"  ... and {len(errors) - 50} more")
         sys.exit(1)
-    print("\nOK: every image is in the split of its video; no video or frame appears in two splits.")
+    print(
+        "\nOK: every image is in the split of its video; no video or frame appears in two splits."
+    )
 
 
 if __name__ == "__main__":
