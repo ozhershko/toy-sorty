@@ -1,6 +1,6 @@
 # Roadmap
 
-Status as of 2026-12-29.
+Status as of 2026-12-30.
 
 ## ✅ Completed
 - [x] D435i firmware recovery and update to 5.17.3.10 (SDK v2.59.2).
@@ -45,7 +45,9 @@ Status as of 2026-12-29.
 - Local data only on the first computer (as of 2026-12-29): recordings (48 GB), all extracted frames,
   `auto_labels_*`, `seed_2026-12-24`, the Roboflow exports, and the runs `v1_49imgs` and
   `seed_2cls_helper` (helper weights are needed to pre-label future sessions).
-- [ ] Review in Roboflow, in this order: test + valid (old and new) exactly → train high-priority
+- [x] 2026-12-30: test and valid batches reviewed in Roboflow (reported by the user).
+- [ ] Review train in Roboflow: 611 high-priority frames (116 old Lego, 495 new) first.
+- (order used) Review in Roboflow, in this order: test + valid (old and new) exactly → train high-priority
       (`review_queue.csv`) → skim the rest of train. Boxes only (no polygons): Ultralytics detection
       trains on boxes.
 - [x] Uploaded `data/auto_labels/auto_labels_v1/` (old Lego frames, boxes) to the matching Roboflow
