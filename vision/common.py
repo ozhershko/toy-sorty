@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ast
 import re
 from pathlib import Path
 
@@ -131,18 +132,34 @@ def parse_yolo_row(values: list[float]) -> tuple[int, float, float, float, float
     return cls, clamp(x1), clamp(y1), clamp(x2), clamp(y2)
 
 
-def load_yolo_gt(label_path: Path, img_w: int, img_h: int) -> list[list[float]]:
-    """Load ground-truth boxes as pixel [x1, y1, x2, y2] (box or polygon label format)."""
-    boxes: list[list[float]] = []
+def load_yolo_labels(label_path: Path, img_w: int, img_h: int) -> list[tuple[int, list[float]]]:
+    """Load ground truth as (class id, pixel [x1, y1, x2, y2]) pairs (box or polygon format)."""
+    labels: list[tuple[int, list[float]]] = []
     if not label_path.exists():
-        return boxes
+        return labels
     for line in label_path.read_text().strip().splitlines():
         parsed = parse_yolo_row([float(v) for v in line.split()])
         if parsed is None:
             continue
-        _, x1, y1, x2, y2 = parsed
-        boxes.append([x1 * img_w, y1 * img_h, x2 * img_w, y2 * img_h])
-    return boxes
+        cls, x1, y1, x2, y2 = parsed
+        labels.append((cls, [x1 * img_w, y1 * img_h, x2 * img_w, y2 * img_h]))
+    return labels
+
+
+def load_yolo_gt(label_path: Path, img_w: int, img_h: int) -> list[list[float]]:
+    """Load ground-truth boxes without their class (class-agnostic; used by the COCO baseline)."""
+    return [box for _, box in load_yolo_labels(label_path, img_w, img_h)]
+
+
+def read_class_names(data_yaml: Path) -> list[str]:
+    """Read the class list from a Roboflow data.yaml without PyYAML.
+
+    Roboflow writes it on one line, e.g. ``names: ['Lego tile', 'cube']``.
+    """
+    match = re.search(r"^names:\s*(\[.*\])\s*$", data_yaml.read_text(), re.MULTILINE)
+    if match is None:
+        raise ValueError(f"Could not read the 'names: [...]' line of {data_yaml}")
+    return [str(n) for n in ast.literal_eval(match.group(1))]
 
 
 def compute_iou(box_a: list[float], box_b: list[float]) -> float:

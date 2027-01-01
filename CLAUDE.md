@@ -44,7 +44,9 @@ final_project/
 | Path | Contents |
 |---|---|
 | `vision/common.py` | Shared helpers: paths (`DATA_DIR`, `EXPERIMENTS_DIR`, `RUNS_DIR`, `RECORDINGS_DIR`), video split, polygon/box label parser, IoU, matching, protected-folder guard |
-| `vision/evaluation.py` | Test-set evaluation suite (Ultralytics val + threshold sweep + SORT/UNSORTED images) |
+| `vision/evaluation.py` | Test-set evaluation: writes `summary.md` (open first), `summary.json`, `annotated_test_images/`, `details/` |
+| `vision/sorting_metrics.py` | Class-aware sorting metrics (correct / wrong pile / not a toy / duplicate), confusion, frames, size buckets; unit-tested |
+| `vision/compare_runs.py` | Side-by-side table of two or more evaluations on the same test set |
 | `vision/check_topics.py`, `vision/extract_frames.py` | `.db3` topic listing; frame extraction (every 2nd frame, drop Laplacian variance < `--blur-threshold`: 80 for V1, 25 for plain floor/room scenes) |
 | `vision/baseline_eval.py` | Zero-shot COCO `yolo11n.pt` benchmark |
 | `vision/train_and_eval.py`, `vision/eval_only.py` | Fine-tune + evaluate; evaluate existing weights |
@@ -90,6 +92,7 @@ $PY = "$env:LOCALAPPDATA\Programs\Python\Python312\python.exe"
 & $PY vision/baseline_eval.py --out-dir experiments/results_baseline_<tag>
 & $PY vision/train_and_eval.py --dataset data/datasets/dataset_v2 --run-name v2_full_dataset   # --epochs 2 for a smoke test
 & $PY vision/eval_only.py --run-dir experiments/runs/<run> --eval-name <new_subfolder>
+& $PY vision/compare_runs.py experiments/runs/<run_a>/<eval> experiments/runs/<run_b>/<eval>
 & $PY vision/auto_label.py --out data/auto_labels/auto_labels_<tag>
 & $PY vision/review_frames.py --src data/nonsense/blur_2026-12-15 --keep-dir data/extracted_images_2026-12-15
 ```

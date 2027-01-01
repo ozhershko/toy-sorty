@@ -1,4 +1,59 @@
-# Detailed Guide to Understanding Baseline and Fine-Tuning Results (YOLO11)
+# Guide to the Training and Evaluation Results (YOLO11)
+
+## Start here: the class-aware evaluation (since 2027-01-01)
+
+There are two stages, and each writes its own files.
+
+1. **Training** writes `results.csv` in the run folder: one row per epoch, measured on the
+   **validation** set by Ultralytics (losses, precision, recall, mAP). Use it only to see whether
+   training works and which epoch was best (`weights/best.pt`). Its precision/recall use
+   Ultralytics' own confidence cutoff, not the robot's 0.85.
+2. **Evaluation** (`vision/evaluation.py`, run by `train_and_eval.py` or `eval_only.py`) runs
+   `best.pt` **once** on the **test** set and judges what the robot would do. It writes a new
+   folder in the run, for example `experiments/runs/<run>/custom_test_eval/`:
+
+| File | Content |
+|---|---|
+| `summary.md` | **Open this first.** The headline numbers with one line of meaning each |
+| `summary.json` | The same numbers for scripts (`compare_runs.py`) |
+| `annotated_test_images/` | Every test image with colored boxes; `ACT_ERROR_*` files hold a robot error |
+| `details/threshold_sweep.csv` | One row per confidence threshold 0.10-0.95 (not per epoch) |
+| `details/threshold_tradeoff.png` | Sorting precision, recall and wrong-pile rate vs threshold |
+| `details/per_image.csv` | Outcome counts per test image |
+| `details/ultralytics_val/` | Ultralytics' test report (mAP, PR curves, confusion plot) |
+| `details/before_vs_after_comparison.csv` | Versus the zero-shot COCO baseline (course report) |
+
+**How a box is judged** (`vision/sorting_metrics.py`): the robot acts on boxes with confidence
+>= 0.85. Each such box is matched to the real toy it overlaps most (IoU >= 0.5), and then it is:
+`correct` (right class: right pile), `wrong pile` (other class: the worst error), `duplicate`
+(second box on a toy that already has one) or `not a toy` (background, hand, shoe). A real toy with
+no such box is `not acted on` (the robot leaves it for now).
+
+**The measurements in `summary.md`, most important first:**
+
+1. **Sorting precision** = correct / boxes acted on. "When it pushes, is it right?" Target > 90-95%.
+2. **Recall** (overall and per class) = correct / real toys. "How many toys does it sort now?"
+3. **Confusion matrix**: rows = real class (+ `not a toy`), columns = what the robot does
+   (+ `not acted on`). Cells between the two classes are wrong-pile errors.
+4. **Whole frames**: false-alarm frames (empty frames with a box) and missed frames (frames with
+   toys but no box), at 0.25 (notice and drive closer) and at 0.85 (push).
+5. **Recall by toy size**: box height as a share of the image height; near toys are large and are
+   the ones the robot pushes.
+6. **Box tightness**: mean IoU of the correct boxes; depth is read from the inner part of the box.
+7. **Secondary**: mAP@50, mAP@50-95 and inference time *on the evaluating computer* (measure the
+   Raspberry Pi separately).
+
+**Comparing runs** (only on the same test set):
+`python vision/compare_runs.py experiments/runs/<run_a>/<eval> experiments/runs/<run_b>/<eval>`.
+
+> Evaluations made before 2027-01-01 (`custom_test_eval*` with `test_threshold_sweep.csv` and
+> `finetuned_summary.json`) were **class-agnostic**: a Lego predicted as a cube counted as a correct
+> sort. That did not matter for the one-class V1 model, but for two classes only the new evaluation
+> is valid. Re-run old runs with `eval_only.py --eval-name <new_folder>`.
+
+---
+
+## Historical: baseline and V1 result files (before 2027-01-01)
 
 > **Correction (2026-12-02):** the original scripts parsed the polygon labels of `dataset_v1` as
 > `xc yc w h`, which made the custom metrics in `v1_49imgs/custom_test_eval/` and the class-agnostic

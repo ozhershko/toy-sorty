@@ -1,6 +1,6 @@
 # Roadmap
 
-Status as of 2026-12-29.
+Status as of 2026-12-30.
 
 ## ✅ Completed
 - [x] D435i firmware recovery and update to 5.17.3.10 (SDK v2.59.2).
@@ -45,7 +45,37 @@ Status as of 2026-12-29.
 - Local data only on the first computer (as of 2026-12-29): recordings (48 GB), all extracted frames,
   `auto_labels_*`, `seed_2026-12-24`, the Roboflow exports, and the runs `v1_49imgs` and
   `seed_2cls_helper` (helper weights are needed to pre-label future sessions).
-- [ ] Review in Roboflow, in this order: test + valid (old and new) exactly → train high-priority
+- [x] 2026-12-30: test and valid batches reviewed in Roboflow (reported by the user).
+- [x] 2026-12-30: tagged the high-priority train frames `review-high` in Roboflow (619 images:
+      610 of the 611 from `review_queue.csv` plus 9 extra vid55 frames; `vid03_frame0025.jpg` is
+      not in Roboflow). Filter the Dataset view by this tag to review them.
+- [x] 2027-01-01: `review-high` train frames reviewed and fixed in Roboflow (reported by the user).
+- Decision 2027-01-01 (MVP deadline): no new recording or labeling sessions before the MVP.
+      Next: fix the evaluation code (step 2), then train on our own data (step 3).
+- [x] 2027-01-01: step 2, evaluation rewritten class-aware (`vision/sorting_metrics.py`,
+      `summary.md` report, `compare_runs.py`). Old `custom_test_eval*` folders are class-agnostic.
+      Checked on `seed_2cls_helper` (`eval_class_aware_2027-01-01`): precision 100%, recall 91.7%.
+- [x] 2027-01-01: `dataset_v2` = Roboflow version 3 (Auto-Orient only, 1280x720, no augmentation),
+      in `data/datasets/dataset_v2/` on the first computer; `check_splits.py` OK. train 1,568 / valid 349 /
+      test 505 images; boxes Lego 2,407/446/1,149, cube 3,779/672/1,384; 102 empty frames. The zip is
+      also in the team's shared Google Drive folder `project` (`dataset_v2.zip`).
+- [x] 2027-01-01: trained `v2_ours_only` on Colab (yolo11n, 100 epochs, patience 20, imgsz 640,
+      batch 16, same augmentation as `train_and_eval.py`). Run zip: `v2_ours_only.zip` in My Drive (if it
+      is missing there, the Colab session ended before it was saved: train again).
+- [ ] Next: download the run into `experiments/runs/v2_ours_only/`, then evaluate:
+      `vision/eval_only.py --run-dir experiments/runs/v2_ours_only --eval-name custom_test_eval
+      --dataset data/datasets/dataset_v2` and read `summary.md`. Then the square_pick A/B run.
+- External datasets (Roboflow Universe), to be added to **train only**, after a baseline run on
+      our data; keep one only if precision on our test set does not drop:
+  - `yolo-rrhld/square_pick` (421 images, 5 colors of plain plastic cubes, labels look complete):
+    chosen by the team as close to our cubes. Map every color class to `cube`.
+  - Later, needs re-labeling: `autonomous-object-picking-robot/colored-blocks` (711 images, same
+    foam dice on a wooden floor; only red/green/blue are boxed, yellow/orange cubes are unlabeled).
+    Import as its own tagged batch, pre-label with our model, review every image.
+  - Rejected: `duplo-model`/`duplo2` (pasted fake scenes), `jakub-slof/red-green-blue-cube-detection`
+    (207 small web images, low value), dice sets (pip-number classes), wooden block sets.
+    No public dataset of large Mega Bloks-style bricks was found.
+- (order used) Review in Roboflow, in this order: test + valid (old and new) exactly → train high-priority
       (`review_queue.csv`) → skim the rest of train. Boxes only (no polygons): Ultralytics detection
       trains on boxes.
 - [x] Uploaded `data/auto_labels/auto_labels_v1/` (old Lego frames, boxes) to the matching Roboflow
@@ -53,7 +83,7 @@ Status as of 2026-12-29.
 - [ ] Label a seed set (~50–60) of cube/mixed frames by hand (both classes), train a quick 2-class
       helper model, auto-label the remaining new frames and review them in Roboflow.
       Code still needed: seed-set picker, multi-folder `auto_label.py`, dataset split checker.
-- [ ] More recording sessions (other rooms/lighting) before training V2.
+- [ ] More recording sessions (other rooms/lighting): after the MVP.
 
 ### Earlier V2 steps (Lego only)
 - [x] Fixed the GT loader (polygon + box rows) and moved the shared code into `vision/common.py` and
