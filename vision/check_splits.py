@@ -14,12 +14,17 @@ Example:
 from __future__ import annotations
 
 import argparse
-import ast
-import re
 import sys
 from collections import Counter, defaultdict
 
-from common import frame_key, list_images, resolve, split_for_video, video_index
+from common import (
+    frame_key,
+    list_images,
+    read_class_names,
+    resolve,
+    split_for_video,
+    video_index,
+)
 
 SPLITS = ("train", "valid", "test")
 
@@ -34,11 +39,10 @@ def parse_args() -> argparse.Namespace:
 
 def main() -> None:
     dataset = resolve(parse_args().dataset)
-    # Roboflow writes the class list on one line: names: ['Lego tile', 'cube']
-    match = re.search(r"^names:\s*(\[.*\])\s*$", (dataset / "data.yaml").read_text(), re.MULTILINE)
-    if not match:
-        sys.exit(f"Could not read the 'names: [...]' line of {dataset / 'data.yaml'}")
-    names = ast.literal_eval(match.group(1))
+    try:
+        names = read_class_names(dataset / "data.yaml")
+    except ValueError as err:
+        sys.exit(str(err))
 
     errors: list[str] = []
     videos_in_split: dict[int, set[str]] = defaultdict(set)

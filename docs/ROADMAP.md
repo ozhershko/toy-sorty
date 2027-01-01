@@ -52,6 +52,11 @@ Status as of 2026-12-30.
 - [x] 2027-01-01: `review-high` train frames reviewed and fixed in Roboflow (reported by the user).
 - Decision 2027-01-01 (MVP deadline): no new recording or labeling sessions before the MVP.
       Next: fix the evaluation code (step 2), then train on our own data (step 3).
+- [x] 2027-01-01: step 2, evaluation rewritten class-aware (`vision/sorting_metrics.py`,
+      `summary.md` report, `compare_runs.py`). Old `custom_test_eval*` folders are class-agnostic.
+      Checked on `seed_2cls_helper` (`eval_class_aware_2027-01-01`): precision 100%, recall 91.7%.
+- [ ] Step 3: export `dataset_v2` from Roboflow (Auto-Orient only, no resize, no augmentation),
+      run `check_splits.py`, train on Colab (our data only), then the square_pick A/B run.
 - External datasets (Roboflow Universe), to be added to **train only**, after a baseline run on
       our data; keep one only if precision on our test set does not drop:
   - `yolo-rrhld/square_pick` (421 images, 5 colors of plain plastic cubes, labels look complete):

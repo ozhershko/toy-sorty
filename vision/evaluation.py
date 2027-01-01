@@ -1,4 +1,9 @@
-"""Test-set evaluation suite for a fine-tuned toy detector (Reject Option analysis)."""
+"""Test-set evaluation of a fine-tuned toy detector: class-aware sorting metrics + report.
+
+Run once after training (``train_and_eval.py`` calls it; ``eval_only.py`` re-runs it). The model
+predicts every test image once; ``sorting_metrics.py`` then judges what the robot would do at each
+confidence threshold. Open ``summary.md`` in the output folder first.
+"""
 
 from __future__ import annotations
 
@@ -19,143 +24,127 @@ from common import (  # noqa: E402
     SORT_THRESHOLD,
     UNSORTED_MIN_THRESHOLD,
     assert_safe_output,
-    greedy_match,
     list_images,
-    load_yolo_gt,
+    load_yolo_labels,
+    read_class_names,
+)
+from sorting_metrics import (  # noqa: E402
+    ImageRecord,
+    compute_metrics,
+    judge_image,
+    summary_markdown,
+    sweep_row,
 )
 
 PREDICT_CONF_FLOOR = 0.05
 SWEEP_THRESHOLDS = np.round(np.arange(0.10, 0.96, 0.05), 2)
 
+# BGR colors of the annotated images.
+COLOR_TRUTH = (255, 0, 0)  # blue
+COLOR_OUTCOME = {
+    "correct": (0, 200, 0),  # green
+    "wrong_pile": (0, 0, 255),  # red
+    "not_a_toy": (255, 0, 255),  # magenta
+    "duplicate": (160, 160, 160),  # gray
+}
+COLOR_BELOW = (0, 165, 255)  # orange: detected, but below the sort threshold
+COLOR_NOT_ACTED = (0, 255, 255)  # yellow frame around a real toy the robot leaves
 
-def _predict_all(model: YOLO, images_dir: Path, labels_dir: Path) -> tuple[list[dict], int]:
+
+def _predict_all(
+    model: YOLO, images_dir: Path, labels_dir: Path
+) -> tuple[list[ImageRecord], dict[str, np.ndarray]]:
     """Run the model once on every test image at a low confidence floor and cache the results."""
     image_paths = list_images(images_dir)
     if image_paths:
         model.predict(source=cv2.imread(str(image_paths[0])), verbose=False)  # warm-up
-    cached: list[dict] = []
-    total_gt = 0
+    records: list[ImageRecord] = []
+    images: dict[str, np.ndarray] = {}
     for img_path in image_paths:
         img = cv2.imread(str(img_path))
         img_h, img_w = img.shape[:2]
-        gt_boxes = load_yolo_gt(labels_dir / f"{img_path.stem}.txt", img_w, img_h)
-        total_gt += len(gt_boxes)
-
         t0 = time.perf_counter()
         res = model.predict(source=img, conf=PREDICT_CONF_FLOOR, verbose=False)[0]
         elapsed_ms = (time.perf_counter() - t0) * 1000.0
-
-        cached.append(
-            {
-                "image": img_path.name,
-                "img_bgr": img,
-                "gt_boxes": gt_boxes,
-                "pred_boxes": res.boxes.xyxy.cpu().numpy().tolist(),
-                "pred_confs": res.boxes.conf.cpu().numpy().tolist(),
-                "inference_ms": elapsed_ms,
-            }
+        preds = [
+            (int(c), float(s), box)
+            for c, s, box in zip(
+                res.boxes.cls.cpu().numpy(),
+                res.boxes.conf.cpu().numpy(),
+                res.boxes.xyxy.cpu().numpy().tolist(),
+            )
+        ]
+        records.append(
+            ImageRecord(
+                name=img_path.name,
+                width=img_w,
+                height=img_h,
+                truths=load_yolo_labels(labels_dir / f"{img_path.stem}.txt", img_w, img_h),
+                preds=preds,
+                inference_ms=elapsed_ms,
+            )
         )
-    return cached, total_gt
+        images[img_path.name] = img
+    return records, images
 
 
-def _threshold_sweep(cached: list[dict], total_gt: int) -> pd.DataFrame:
-    """Compute sorting precision / recall / rejection rate for each confidence threshold."""
+def _box(vis: np.ndarray, box: list[float], color: tuple, thick: int, text: str = "") -> None:
+    x1, y1, x2, y2 = (int(v) for v in box)
+    cv2.rectangle(vis, (x1, y1), (x2, y2), color, thick)
+    if text:
+        cv2.putText(vis, text, (x1, max(15, y1 - 6)), cv2.FONT_HERSHEY_SIMPLEX, 0.5, color, 2)
+
+
+def _save_annotated(
+    records: list[ImageRecord], images: dict[str, np.ndarray], names: list[str], out_dir: Path
+) -> pd.DataFrame:
+    """Draw every test image with outcome colors at the sort threshold; return per-image rows."""
     rows = []
-    for conf_th in SWEEP_THRESHOLDS:
-        tp = fp = fn = fp_on_empty = 0
-        for item in cached:
-            kept = sorted(
-                (
-                    (b, c)
-                    for b, c in zip(item["pred_boxes"], item["pred_confs"])
-                    if c >= conf_th
+    for rec in records:
+        res = judge_image(rec, SORT_THRESHOLD)
+        vis = images[rec.name].copy()
+        for (_, box), outcome in zip(rec.truths, res.truth_outcomes):
+            _box(vis, box, COLOR_TRUTH, 1)
+            if outcome == "not_acted":
+                _box(vis, [box[0] - 4, box[1] - 4, box[2] + 4, box[3] + 4], COLOR_NOT_ACTED, 2)
+        for cls, conf, box in rec.preds:
+            if UNSORTED_MIN_THRESHOLD <= conf < SORT_THRESHOLD:
+                _box(vis, box, COLOR_BELOW, 1, f"{names[cls]} {conf:.2f}")
+        for cls, conf, box, outcome, _ in res.pred_outcomes:
+            prefix = "WRONG PILE: " if outcome == "wrong_pile" else ""
+            _box(vis, box, COLOR_OUTCOME[outcome], 2, f"{prefix}{names[cls]} {conf:.2f}")
+
+        counts = {o: sum(p[3] == o for p in res.pred_outcomes) for o in COLOR_OUTCOME}
+        act_error = counts["wrong_pile"] + counts["not_a_toy"] + counts["duplicate"] > 0
+        cv2.imwrite(str(out_dir / (("ACT_ERROR_" if act_error else "") + rec.name)), vis)
+        rows.append(
+            {
+                "image": rec.name,
+                **{f"real_{n}": sum(t[0] == i for t in rec.truths) for i, n in enumerate(names)},
+                **counts,
+                "real_toys_not_acted": res.truth_outcomes.count("not_acted"),
+                f"boxes_{UNSORTED_MIN_THRESHOLD}_to_{SORT_THRESHOLD}": sum(
+                    UNSORTED_MIN_THRESHOLD <= p[1] < SORT_THRESHOLD for p in rec.preds
                 ),
-                key=lambda bc: bc[1],
-                reverse=True,
-            )
-            gt_boxes = item["gt_boxes"]
-            if not gt_boxes:
-                fp += len(kept)
-                fp_on_empty += len(kept)
-                continue
-            is_tp, _ = greedy_match([b for b, _ in kept], gt_boxes)
-            n_tp = sum(is_tp)
-            tp += n_tp
-            fp += len(is_tp) - n_tp
-            fn += len(gt_boxes) - n_tp
-
-        rows.append(
-            {
-                "conf_threshold": float(conf_th),
-                "true_positives_sorted": tp,
-                "false_positives": fp,
-                "false_negatives_unsorted": fn,
-                "sorting_precision": round(tp / (tp + fp), 4) if (tp + fp) else 1.0,
-                "recall": round(tp / total_gt, 4) if total_gt else 0.0,
-                "rejection_rate_unsorted_pct": round(100.0 * fn / total_gt, 2) if total_gt else 0.0,
-                "fp_on_empty_frames": fp_on_empty,
-            }
-        )
-    return pd.DataFrame(rows)
-
-
-def _save_annotated(cached: list[dict], annotated_dir: Path) -> pd.DataFrame:
-    """Draw GT (blue), SORT (green) and UNSORTED (orange) boxes; return the per-image table."""
-    rows = []
-    for item in cached:
-        vis = item["img_bgr"].copy()
-        for gx1, gy1, gx2, gy2 in item["gt_boxes"]:
-            cv2.rectangle(vis, (int(gx1), int(gy1)), (int(gx2), int(gy2)), (255, 0, 0), 2)
-
-        accepted = rejected = 0
-        for (px1, py1, px2, py2), conf in zip(item["pred_boxes"], item["pred_confs"]):
-            if conf >= SORT_THRESHOLD:
-                accepted += 1
-                color, tag = (0, 200, 0), f"SORT {conf:.2f}"
-            elif conf >= UNSORTED_MIN_THRESHOLD:
-                rejected += 1
-                color, tag = (0, 165, 255), f"UNSORTED {conf:.2f}"
-            else:
-                continue
-            cv2.rectangle(vis, (int(px1), int(py1)), (int(px2), int(py2)), color, 2)
-            cv2.putText(
-                vis, tag, (int(px1), max(15, int(py1) - 6)), cv2.FONT_HERSHEY_SIMPLEX, 0.5, color, 2
-            )
-
-        cv2.imwrite(str(annotated_dir / item["image"]), vis)
-        rows.append(
-            {
-                "image": item["image"],
-                "gt_toys": len(item["gt_boxes"]),
-                "accepted_for_sorting_ge_085": accepted,
-                "sent_to_unsorted_025_to_085": rejected,
-                "inference_ms": round(item["inference_ms"], 2),
+                "inference_ms": round(rec.inference_ms, 2),
             }
         )
     return pd.DataFrame(rows)
 
 
 def _plot_tradeoff(sweep_df: pd.DataFrame, out_path: Path) -> None:
-    """Plot sorting precision and rejection rate against the confidence threshold."""
+    """Plot sorting precision, wrong-pile rate and recall against the confidence threshold."""
     plt.figure(figsize=(8, 5))
-    plt.plot(
-        sweep_df["conf_threshold"],
-        sweep_df["sorting_precision"] * 100.0,
-        marker="o",
-        label="Sorting Precision (%)",
-    )
-    plt.plot(
-        sweep_df["conf_threshold"],
-        sweep_df["rejection_rate_unsorted_pct"],
-        marker="s",
-        label="Rejection Rate -> Unsorted Bin (%)",
-    )
+    x = sweep_df["threshold"]
+    plt.plot(x, sweep_df["sorting_precision"] * 100, marker="o", label="Sorting precision (%)")
+    plt.plot(x, sweep_df["recall"] * 100, marker="s", label="Recall (%)")
+    plt.plot(x, sweep_df["wrong_pile_rate"] * 100, marker="^", label="Wrong-pile rate (%)")
     plt.axvline(
-        SORT_THRESHOLD, color="red", linestyle="--", label=f"Target Threshold ({SORT_THRESHOLD})"
+        SORT_THRESHOLD, color="red", linestyle="--", label=f"Sort threshold ({SORT_THRESHOLD})"
     )
-    plt.xlabel("Confidence Threshold")
+    plt.xlabel("Confidence threshold")
     plt.ylabel("Percentage (%)")
-    plt.title("Sorting Precision vs. Rejection Rate Across Confidence Thresholds")
+    plt.title("What the robot would do at each confidence threshold (test set)")
     plt.grid(True, alpha=0.3)
     plt.legend()
     plt.tight_layout()
@@ -163,20 +152,19 @@ def _plot_tradeoff(sweep_df: pd.DataFrame, out_path: Path) -> None:
     plt.close()
 
 
-def _comparison_table(finetuned: dict, baseline: dict) -> pd.DataFrame:
-    """Build the before-vs-after fine-tuning comparison table."""
+def _comparison_table(summary: dict, baseline: dict) -> pd.DataFrame:
+    """Before-vs-after table against the zero-shot COCO baseline (for the course report)."""
+    m = summary["at_sort_threshold"]
     rows = [
-        ("Exact Toy Class mAP@50", baseline["exact_toy_class_mAP50"], finetuned["mAP50"]),
-        ("Exact Toy Class Precision", baseline["exact_toy_class_precision"], finetuned["overall_precision"]),
-        ("Exact Toy Class Recall", baseline["exact_toy_class_recall"], finetuned["overall_recall"]),
-        ("Sorting Precision at Conf >= 0.85", 0.0, finetuned["at_threshold_085_sorting_precision"]),
-        ("Recall at Conf >= 0.85", 0.0, finetuned["at_threshold_085_recall"]),
-        ("False Positives on Empty Frames", baseline["false_positives_on_empty_frames"], finetuned["at_threshold_085_fp_on_empty"]),
-        ("Avg Inference Time (ms/image)", baseline["avg_inference_time_ms"], finetuned["avg_inference_time_ms"]),
-    ]
-    return pd.DataFrame(
-        rows, columns=["Metric", "Before_FineTuning_Baseline", "After_FineTuning"]
-    )
+        ("Exact Toy Class mAP@50", baseline["exact_toy_class_mAP50"], summary["mAP50"]),
+        ("Sorting Precision at Conf >= 0.85 (class-aware)", 0.0, m["sorting_precision"]),
+        ("Recall at Conf >= 0.85 (class-aware)", 0.0, m["recall"]),
+        ("False Positives on Empty Frames", baseline["false_positives_on_empty_frames"],
+         m["frames"]["false_alarm_frames"]),
+        ("Avg Inference Time (ms/image)", baseline["avg_inference_time_ms"],
+         summary["avg_inference_ms"]),
+    ]  # fmt: skip
+    return pd.DataFrame(rows, columns=["Metric", "Before_FineTuning_Baseline", "After_FineTuning"])
 
 
 def evaluate_on_test(
@@ -188,59 +176,74 @@ def evaluate_on_test(
     baseline_json: Path | None,
     model_label: str,
 ) -> dict:
-    """Run the full test-set evaluation suite and write all tables and plots into ``eval_dir``."""
+    """Run the full test-set evaluation and write ``summary.md``, ``summary.json`` and details."""
     if not weights.exists():
         raise FileNotFoundError(f"Could not find trained weights at: {weights}")
     assert_safe_output(eval_dir)
     eval_dir.mkdir(parents=True, exist_ok=False)
-    annotated_dir = eval_dir / "annotated_test_images"
-    annotated_dir.mkdir()
+    details = eval_dir / "details"
+    annotated = eval_dir / "annotated_test_images"
+    details.mkdir()
+    annotated.mkdir()
 
     model = YOLO(str(weights))
+    names = read_class_names(data_yaml)
+    model_names = [model.names[i] for i in range(len(model.names))]
+    if model_names != names:
+        raise ValueError(f"Model classes {model_names} differ from dataset classes {names}")
 
-    # 1. Official Ultralytics metrics (handles polygon labels natively).
-    val_metrics = model.val(
+    # 1. Ultralytics' own metrics (mAP), kept as secondary numbers.
+    val = model.val(
         data=str(data_yaml),
         split="test",
-        project=str(eval_dir),
+        project=str(details),
         name="ultralytics_val",
         exist_ok=True,
         plots=True,
     )
+    map50_per_class = {
+        names[int(c)]: round(float(v), 4) for c, v in zip(val.box.ap_class_index, val.box.ap50)
+    }
 
-    # 2. Custom Reject Option analysis.
-    cached, total_gt = _predict_all(model, images_dir, labels_dir)
-    sweep_df = _threshold_sweep(cached, total_gt)
-    sweep_df.to_csv(eval_dir / "test_threshold_sweep.csv", index=False)
-    _save_annotated(cached, annotated_dir).to_csv(eval_dir / "test_per_image_at_085.csv", index=False)
-    _plot_tradeoff(sweep_df, eval_dir / "threshold_tradeoff.png")
+    # 2. Class-aware sorting metrics from one cached prediction pass.
+    records, images = _predict_all(model, images_dir, labels_dir)
+    sweep_df = pd.DataFrame(
+        [sweep_row(compute_metrics(records, names, float(t)), names) for t in SWEEP_THRESHOLDS]
+    )
+    sweep_df.to_csv(details / "threshold_sweep.csv", index=False)
+    _plot_tradeoff(sweep_df, details / "threshold_tradeoff.png")
+    _save_annotated(records, images, names, annotated).to_csv(
+        details / "per_image.csv", index=False
+    )
 
-    row = sweep_df[np.isclose(sweep_df["conf_threshold"], SORT_THRESHOLD)].iloc[0]
     summary = {
         "model": model_label,
         "weights": str(weights),
-        "test_images": len(cached),
-        "test_gt_toys": total_gt,
-        "mAP50": round(float(val_metrics.box.map50), 4),
-        "mAP50_95": round(float(val_metrics.box.map), 4),
-        "overall_precision": round(float(val_metrics.box.mp), 4),
-        "overall_recall": round(float(val_metrics.box.mr), 4),
-        "at_threshold_085_sorting_precision": float(row["sorting_precision"]),
-        "at_threshold_085_recall": float(row["recall"]),
-        "at_threshold_085_rejection_rate_pct": float(row["rejection_rate_unsorted_pct"]),
-        "at_threshold_085_fp_on_empty": int(row["fp_on_empty_frames"]),
-        "avg_inference_time_ms": round(float(np.mean([c["inference_ms"] for c in cached])), 2),
+        "classes": names,
+        "at_sort_threshold": compute_metrics(records, names, SORT_THRESHOLD),
+        "at_detect_threshold": compute_metrics(records, names, UNSORTED_MIN_THRESHOLD),
+        "mAP50": round(float(val.box.map50), 4),
+        "mAP50_95": round(float(val.box.map), 4),
+        "mAP50_per_class": map50_per_class,
+        "avg_inference_ms": round(float(np.mean([r.inference_ms for r in records])), 2),
     }
-    (eval_dir / "finetuned_summary.json").write_text(json.dumps(summary, indent=2))
+    (eval_dir / "summary.json").write_text(json.dumps(summary, indent=2))
+    (eval_dir / "summary.md").write_text(summary_markdown(summary), encoding="utf-8")
 
     if baseline_json is not None and baseline_json.exists():
         baseline = json.loads(baseline_json.read_text())
         _comparison_table(summary, baseline).to_csv(
-            eval_dir / "before_vs_after_comparison.csv", index=False
+            details / "before_vs_after_comparison.csv", index=False
         )
 
-    print("\n=== FINE-TUNED EVALUATION SUMMARY ===")
-    for key, value in summary.items():
-        print(f"{key}: {value}")
-    print(f"\nAll tables and plots saved to: {eval_dir}")
+    m = summary["at_sort_threshold"]
+    print(f"\n=== TEST-SET EVALUATION at confidence >= {SORT_THRESHOLD} ===")
+    print(
+        f"sorting precision: {m['sorting_precision']}  (correct {m['correct']} / acted {m['acted_on']})"
+    )
+    print(
+        f"wrong pile: {m['wrong_pile']}  not a toy: {m['not_a_toy']}  duplicate: {m['duplicate']}"
+    )
+    print(f"recall: {m['recall']}  (correct {m['correct']} / real toys {m['real_toys']})")
+    print(f"\nOpen {eval_dir / 'summary.md'} for the full report.")
     return summary
