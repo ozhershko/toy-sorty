@@ -60,7 +60,8 @@ Status as of 2026-12-30.
       test 505 images; boxes Lego 2,407/446/1,149, cube 3,779/672/1,384; 102 empty frames. The zip is
       also in the team's shared Google Drive folder `project` (`dataset_v2.zip`).
 - [x] 2027-01-01: trained `v2_ours_only` on Colab (yolo11n, 100 epochs, patience 20, imgsz 640,
-      batch 16, same augmentation as `train_and_eval.py`). Run zip: `v2_ours_only.zip` in My Drive.
+      batch 16, same augmentation as `train_and_eval.py`). Run zip: `v2_ours_only.zip` in My Drive (if it
+      is missing there, the Colab session ended before it was saved: train again).
 - [ ] Next: download the run into `experiments/runs/v2_ours_only/`, then evaluate:
       `vision/eval_only.py --run-dir experiments/runs/v2_ours_only --eval-name custom_test_eval
       --dataset data/datasets/dataset_v2` and read `summary.md`. Then the square_pick A/B run.
