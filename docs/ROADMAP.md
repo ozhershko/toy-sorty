@@ -55,8 +55,15 @@ Status as of 2026-12-30.
 - [x] 2027-01-01: step 2, evaluation rewritten class-aware (`vision/sorting_metrics.py`,
       `summary.md` report, `compare_runs.py`). Old `custom_test_eval*` folders are class-agnostic.
       Checked on `seed_2cls_helper` (`eval_class_aware_2027-01-01`): precision 100%, recall 91.7%.
-- [ ] Step 3: export `dataset_v2` from Roboflow (Auto-Orient only, no resize, no augmentation),
-      run `check_splits.py`, train on Colab (our data only), then the square_pick A/B run.
+- [x] 2027-01-01: `dataset_v2` = Roboflow version 3 (Auto-Orient only, 1280x720, no augmentation),
+      in `data/datasets/dataset_v2/` on the first computer; `check_splits.py` OK. train 1,568 / valid 349 /
+      test 505 images; boxes Lego 2,407/446/1,149, cube 3,779/672/1,384; 102 empty frames. The zip is
+      also in the team's shared Google Drive folder `project` (`dataset_v2.zip`).
+- [x] 2027-01-01: trained `v2_ours_only` on Colab (yolo11n, 100 epochs, patience 20, imgsz 640,
+      batch 16, same augmentation as `train_and_eval.py`). Run zip: `v2_ours_only.zip` in My Drive.
+- [ ] Next: download the run into `experiments/runs/v2_ours_only/`, then evaluate:
+      `vision/eval_only.py --run-dir experiments/runs/v2_ours_only --eval-name custom_test_eval
+      --dataset data/datasets/dataset_v2` and read `summary.md`. Then the square_pick A/B run.
 - External datasets (Roboflow Universe), to be added to **train only**, after a baseline run on
       our data; keep one only if precision on our test set does not drop:
   - `yolo-rrhld/square_pick` (421 images, 5 colors of plain plastic cubes, labels look complete):
